@@ -149,6 +149,25 @@ if (!hasMiao) {
   ok('characterSplash(card) 有值', !!characterSplash('胡桃', 'card'))
 }
 
+// ---------- 4. miaoPaths：目录定位唯一入口（P4，2026-11-29）----------
+if (hasMiao) {
+  const miaoPaths = path.join(libDir, 'model', 'miaoPaths.js')
+  ok('lib/model/miaoPaths.js 存在', fs.existsSync(miaoPaths))
+  if (fs.existsSync(miaoPaths)) {
+    const { miaoPluginDir, miaoResourcesDir, miaoResUrlPrefix } = await import(pathToFileURL(miaoPaths).href)
+    const saved = process.env.META_MIAO_DIR
+    const pluginDir = path.resolve(miaoDir)
+    process.env.META_MIAO_DIR = miaoDir
+    push('miaoPluginDir 认插件根', miaoPluginDir(), pluginDir)
+    push('miaoResourcesDir = 插件根/resources', miaoResourcesDir(), path.join(pluginDir, 'resources'))
+    process.env.META_MIAO_DIR = miaoRoot // 给 resources 目录也要还原成插件根
+    push('META_MIAO_DIR 给 resources 也还原插件根', miaoPluginDir(), pluginDir)
+    process.env.META_MIAO_DIR = saved
+    const prefix = miaoResUrlPrefix()
+    ok('miaoResUrlPrefix 是 5 级相对前缀或 file://', prefix.startsWith('../../../../../') || prefix.startsWith('file://'))
+  }
+}
+
 delete process.env.META_MIAO_DIR
 const bad = report()
 process.exit(bad ? 1 : 0)

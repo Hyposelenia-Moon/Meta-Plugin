@@ -2,7 +2,7 @@
  * miao-plugin 资源访问（**必需依赖**，只读）
  *
  * miao 是资源数据源（立绘 / 命座图标 / 武器图标 / 圣遗物图标 / 别名），本模块负责：
- *   1. 解析 miao 资源根：默认 `<bot>/plugins/miao-plugin/resources`，可用 `META_MIAO_DIR` 覆盖（回归套件用）；
+ *   1. 解析 miao 资源根：`<插件目录>/resources`（目录定位见 `miaoPaths.ts`，回归套件用 `META_MIAO_DIR` 覆盖）；
  *   2. **惰性索引**：首次查询时扫一遍目录，之后按名字 O(1) 取路径（285 把武器 / 69 套圣遗物 / 128 角色，扫一次很快）；
  *   3. 返回值统一是**相对 miao resources 的路径**（如 `meta-gs/character/胡桃/imgs/splash.webp`）——
  *      模板里配 `{{_miao_path}}` 使用，因此 HTML 不依赖本机绝对路径；
@@ -20,13 +20,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { botRoot } from '../dir.js'
+import { miaoResourcesDir } from './miaoPaths.js'
 
-/** miao 资源的默认根：`<bot>/plugins/miao-plugin/resources` */
+/** miao 资源的默认根：`<插件目录>/resources`（目录定位见 `miaoPaths.ts`） */
 export function defaultMiaoRoot (): string {
-  return process.env.META_MIAO_DIR
-    ? path.resolve(process.env.META_MIAO_DIR, 'resources')
-    : path.join(botRoot, 'plugins', 'miao-plugin', 'resources')
+  return miaoResourcesDir()
 }
 
 export type MiaoKind = 'character' | 'weapon' | 'artifact'

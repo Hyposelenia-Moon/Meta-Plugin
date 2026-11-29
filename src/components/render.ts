@@ -17,6 +17,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { botRoot, outDir, pluginRoot, resourcesDir } from '../dir.js'
+import { miaoResourcesDir } from '../model/miaoPaths.js'
 import { COPYRIGHT, DPS_COPYRIGHT } from './constants.js'
 import { getRenderScale } from './config.js'
 
@@ -24,7 +25,9 @@ import { getRenderScale } from './config.js'
 export const PLUGIN_NAME = path.basename(pluginRoot)
 
 /** miao 的布局文件（框架 runtime.js 注入的 `elemLayout` 就是它；缺失只丢样式，不影响出图） */
-const MIAO_LAYOUT = path.join(botRoot, 'plugins', 'miao-plugin', 'resources', 'common', 'layout', 'elem.html')
+function miaoLayoutFile (): string {
+  return path.join(miaoResourcesDir(), 'common', 'layout', 'elem.html')
+}
 
 /**
  * 渲染 HTML 距 bot 根的层级：
@@ -188,8 +191,9 @@ export async function renderPage (
   }
 
   // miao 只在缺失时告警：页面会失去样式（`{{extend elemLayout}}` 指不到布局），但不影响出图
-  if (!fs.existsSync(MIAO_LAYOUT)) {
-    logger?.warn?.(`[Meta] 未找到 miao 布局（${MIAO_LAYOUT}）：攻略页会缺少样式，请确认 miao-plugin 已安装`)
+  const miaoLayout = miaoLayoutFile()
+  if (!fs.existsSync(miaoLayout)) {
+    logger?.warn?.(`[Meta] 未找到 miao 布局（${miaoLayout}）：攻略页会缺少样式，请确认 miao-plugin 已安装`)
   }
 
   const segment = (globalThis as unknown as { segment?: { image?: (src: string) => unknown } }).segment

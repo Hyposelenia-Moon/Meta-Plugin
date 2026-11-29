@@ -20,6 +20,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { botRoot, dataDir, outDir } from '../dir.js'
+import { miaoPluginDir } from './miaoPaths.js'
 
 /** 页面引用 bot 内资源的相对前缀（与模板里 `{{_res_path}}` 同深：`<bot>/plugins/...`） */
 const PAGE_PREFIX = '../../../../..'
@@ -31,16 +32,11 @@ const IMG_RE = /\.(png|webp|jpe?g)$/i
 /**
  * miao 插件根（图库默认源与配置都在它下面）
  *
- * `META_MIAO_PLUGIN` / `META_MIAO_DIR` 优先 —— 这两个覆盖口是插件本来就有的
- * （`MiaoPanel` / `MiaoRes` 用它们兜开发工作区与回归套件），图库侧沿用同一口径：
- * 开发工作区不在 `<bot根>/plugins/Meta-Plugin` 下，`botRoot` 推不出真正的 bot 根。
+ * 路径解析收敛到 `model/miaoPaths.ts`（`META_MIAO_PLUGIN` / `META_MIAO_DIR` / 配置
+ * `miaoPluginDir` / 目录能力扫描都走同一口径）。
  */
 function miaoRoot (): string {
-  const plugin = String(process.env.META_MIAO_PLUGIN || '').trim()
-  if (plugin) return path.resolve(plugin)
-  const dir = String(process.env.META_MIAO_DIR || '').trim()
-  if (dir) return path.resolve(dir)
-  return path.join(botRoot, 'plugins', 'miao-plugin')
+  return miaoPluginDir()
 }
 
 /** miao 的 resources —— 相对图库源以它为基准（'profile' → `resources/profile`） */
