@@ -1,83 +1,112 @@
 # Meta-Plugin
 
-TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
-（原数据仓库 `Character-Codex-Data`；2026-10 改造为独立插件，并整体并入 `Mhydps-Plugin` —— 后者已废弃。）
+TRSS-Yunzai v3 插件：**原神角色攻略 · 强度榜单 · 练度查询**。
 
-## 依赖
+仓库里维护一份角色攻略 JSON，同时产出 bot 内的攻略页、网页版与文档版；榜单与幽境危战读取 [mhydps.cn](https://www.mhydps.cn/) 的队伍成绩；练度查询复用 [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin) 的面板数据，按攻略预设的权重评分。
 
-| 依赖 | 必需性 | 用途 |
+> 本仓库由 `Character-Codex-Data`（数据）与 `Mhydps-Plugin`（榜单 / 危战 / 练度）合并而来，两者均已停止维护。
+
+## 环境要求
+
+| 依赖 | 必需 | 用途 |
 |---|---|---|
-| [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin) | ✅ 必需 | 图鉴版式 / 字体 / 图标 / 别名 / 面板取数 / 伤害计算引擎（复用其版式/字体/图标/别名与面板取数；元素底为其派生件，见「资源来源与许可」） |
-| Atlas-Plugin | 可选 | 图鉴类资源补充；**缺失或异常只降级、不报错** |
+| [TRSS-Yunzai v3](https://github.com/TimeRainStarSky/Yunzai) | ✅ | 插件运行环境 |
+| [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin) | ✅ | 图鉴版式、字体、图标、别名、面板取数 |
+| [Atlas-Plugin](https://github.com/AxiuCN/Atlas-Plugin) | 可选 | 图鉴资源补充；缺失或异常只降级、不报错 |
 | 本地代理 | 可选 | 榜单 / 危战 / 练度联网时需要（国内直连 `www.mhydps.cn` 会在 TLS 握手阶段失败） |
 
-## 安装与更新
+## 安装
 
-1. 把本仓库放进 bot 的 `plugins/Meta-Plugin`（目录名保持 `Meta-Plugin`）。
-2. bot 内发 `#更新Meta`（= `#更新Meta-Plugin`）。
-   ⚠ 部署副本里一旦有本地改动，普通 `#更新` 会被 git 拒绝 —— 此时用 `#强制更新Meta`
-   （注意它会 `git reset --hard`，会丢弃该目录里的本地改动，先备份）。
+在 Yunzai 根目录执行：
 
-## 命令
+```bash
+git clone --depth=1 https://github.com/Hyposelenia-Moon/Meta-Plugin.git ./plugins/Meta-Plugin
+pnpm install --filter=meta-plugin
+```
 
-帮助入口：`#meta`（总）/ `#攻略帮助`（攻略 + 练度）/ `#DPS帮助`（配队排行 + 危战）。
+装好后在 bot 内发 `#更新Meta` 拉取后续更新。若部署目录有本地改动导致普通更新被 git 拒绝，可用 `#强制更新Meta` —— 它会 `git reset --hard`，执行前先备份。
 
-> 所有命令都必须以 `#` 开头（2026-10-27 起不再支持省略 `#` 的写法：`dps` / `攻略` / `胡桃攻略` 等裸词不会被认领）。
+## 使用
+
+帮助入口：`#meta`（总）· `#攻略帮助` · `#DPS帮助`。所有命令都必须以 `#` 开头。
 
 | 命令 | 说明 |
 |---|---|
-| `#胡桃攻略` / `#芙宁娜攻略 辅助` | 单预设直接返回；多预设先列用法与可选预设，追加预设名查看；支持 Atlas 角色别名 |
-| `#DPS`（**`#` 必填**，不再接受 `榜` 后缀） | 全库各金档最高伤害队伍（每档 6/5/4 条）；`#DPS 总榜` = 按伤害平铺 |
-| `#DPS 12金` / `#DPS 9-12金` | 指定金数的平铺结果（`12金` = ≤12 金），最多 10 条、可 `页N` |
-| `#DPS 胡桃` | 该角色各金档能打到的最高伤害队伍 |
-| `#DPS 胡桃 12金` | 该角色在指定金数内的平铺结果，最多 10 条 |
-| `#危战 矮灵 n7` | 幽境危战分档成绩：**须指定档位** —— n7 = 速通档（≤70s）、n6 = 险胜档（>70s）；两档都按耗时**降序**；不写档位会提示选档 |
-| `#练度查询 胡桃` / `#练度查询 芙宁娜 辅助` | 根据 miao 激活规则匹配攻略预设，也可手动指定；使用该预设的目标与权重评分；账号走 miao 绑定，不写 UID |
-| `#DPS 刻晴 48金视频1` / `#危战 矮灵 n7 视频3` | 取该名次的 B 站视频（后缀式；名次 = 当前筛选内按伤害排序的第 N 名） |
-| `#meta状态` | 数据与资源状态（含联网开关、已关闭模块、miao / Atlas 是否就位、头像缓存与上次补图结果） |
-| `#榜单刷新`（仅主人） | 立即重新抓取榜单缓存 |
+| `#胡桃攻略` / `#芙宁娜攻略 辅助` | 角色攻略页；多预设时先列出可选预设，追加预设名查看 |
+| `#攻略列表` / `#攻略状态` | 已收录角色 / 数据版本与缓存情况 |
+| `#DPS` / `#DPS 12金` / `#DPS 胡桃` | 全库各金档 / 指定金数 / 指定角色的最高伤害队伍 |
+| `#危战 矮灵 n7` | 幽境危战分档成绩：n7 速通（≤70s）、n6 险胜（>70s），档位必填 |
+| `#练度查询 胡桃` | 按攻略预设与 miao 面板评分；账号走 miao 绑定，不写 UID |
+| `#DPS 刻晴 48金视频1` | 取当前筛选第 N 名的 B 站视频（后缀式） |
+| `#meta状态` | 数据、资源、联网与模块状态 |
+| `#榜单刷新` | 仅主人：立即重新抓取榜单缓存 |
 
-命令与触发词的完整口径（含路由优先级与负向断言）见 [docs/功能与命令.md](./docs/功能与命令.md)。
+后缀、金数与筛选口径的完整写法见 [docs/功能与命令.md](./docs/功能与命令.md)。
 
 ## 配置
 
-- 首次启动自动从 `config/config.yaml.example` 生成 `config/config.yaml`（**不入库**）；大部分项可在**锅巴面板**里改。
-- **模块开关** `modules.*`（8 个模块，默认全开）：关闭的模块命令不响应 ——
-  非接管类回一条提示，`#胡桃攻略` / 帮助页这类抢占入口则**不认领**、放行给其他插件。
-- `networkEnabled` **默认关**：它**只管辖查询类远程访问与刷新**（DPS / 危战 / 练度 / 榜单头像下载），
-  **不是整个插件的全局联网禁令** —— 别名服务、可选插件探测、依赖安装等不受它影响。
-  关闭时页面头像自动改用本地资源（miao 立绘脸图 → Atlas 图标 → 文字），不再出现文字方块。
-- `proxy` 供 `mhydps.cn` 使用。
-- **练度评分按攻略预设独立配置**：优先以 miao 当前规则名匹配预设名称/正则，再使用方向与属性权重兜底；“西风纯辅”等识别为辅助，匹配歧义时要求指定预设。
-  输出默认圣遗物 30% / 面板 30% / 武器 20% / 天赋 20%；辅助默认面板 50% / 武器 25% / 天赋 25%，不计圣遗物分。
-  编辑器中每个角色的每份预设均可独立设权重，0 表示不计分；缺攻略目标重归一，必需数据未取到显示待评。
-  旧 `gradeRule` / `gradeRuleOverrides` 保留给旧评分调用兼容，新预设查询以预设配置为准。
-- 米游社 ck 由 **miao** 保存，本插件不保存任何凭据；状态页只回显"是否配置代理"与"已关闭的模块"。
+配置在 `config/config.yaml`（首次启动自动从 `.example` 生成，不入库），多数项可在**锅巴面板**修改：
 
-## 数据与许可
+- `modules.*`：8 个功能模块，默认全开；关闭后对应命令不响应。
+- `networkEnabled`：默认关闭，只管辖 DPS / 危战 / 练度 / 榜单头像等查询联网；关闭时页面头像自动回落到 miao 立绘脸图 → Atlas 图标 → 文字。
+- `proxy`：供 `mhydps.cn` 使用。本插件不保存任何凭据（米游社 ck 由 miao 管理）。
 
-- 攻略数据由本仓库维护产出（`data/gi/*.json`），流水线见 [docs/](./docs/) 下的数据册；运行时**只写** `out/` 与 `config/`。
-- 代码 [PolyForm Noncommercial 1.0.0](./LICENSE)；数据许可与字体的商业条款见 [docs/许可与来源.md](./docs/许可与来源.md)。
-- 游戏内容版权归米哈游所有；图鉴数据来源与鸣谢见同册。
+全部键位与默认值见 `config/config.yaml.example`。
 
-## 回归套件
+## 数据
+
+- `data/gi/*.json` 是角色攻略数据；由 `scripts/` 下的流水线构建出 bot 页与 `guide.html` / `guide.md`，目录与脚本分工见 [docs/架构.md](./docs/架构.md)。
+- 运行时**只写** `out/` 与 `config/`。
+
+## 开发与贡献
 
 ```bash
-pnpm build && pnpm test     # 64 套；任意 cwd 可跑、不发真实网络、缺前置自动跳过
+pnpm build     # src/ → lib/（lib 随源码一同入库）
+pnpm test      # 64 套；任意 cwd 可跑，不发真实网络，缺前置自动跳过
+pnpm check     # 仅类型检查
 ```
 
-CI（`.github/workflows/ci.yml`，CI v7）：`push` / PR 上跑「编译 → `lib/` 入库门禁 → 全量套件」，
-缺 miao / Atlas 的套件自动跳过，不阻断。
+动手前请先读 [AGENTS.md](./AGENTS.md)（分层、快速参考与硬约束）、[docs/改动传播清单.md](./docs/改动传播清单.md)（改一处要同步哪些消费者）、[docs/测试.md](./docs/测试.md)（测试与 CI）。
 
-详见 [docs/测试.md](./docs/测试.md)。
+- 改 `src/` 必须同批提交 `lib/`；CI 会校验构建产物与源码一致。
+- 提交信息与 PR 正文用同一套规则：单行标题 `prefix: 中文描述`，正文逐条列出实际改动。
+- 缺陷与建议请开 [Issue](https://github.com/Hyposelenia-Moon/Meta-Plugin/issues)。
+- 参与讨论请围绕代码与数据本身，保持友善、就事论事。
 
-## 文档
+## 文档索引
 
-- **使用者**：本文件；命令细则见 bot 内 `#meta` 帮助页。
-- **维护者**：[AGENTS.md](./AGENTS.md)（分层、快速参考、硬约束、待办）+ [docs/](./docs/)（按主题分册）。
-  `docs/private/` 是本机信息，**不入库**，新克隆上不存在。
+| 想了解 | 文档 |
+|---|---|
+| 命令与触发词全集、权限、路由优先级 | [docs/功能与命令.md](./docs/功能与命令.md) |
+| 目录分层、构建与产物、运行时写入边界 | [docs/架构.md](./docs/架构.md) |
+| 改一处内容要同步哪些消费者、固定验收集 | [docs/改动传播清单.md](./docs/改动传播清单.md) |
+| 角色 JSON 字段、段落与行内强调 | [docs/数据-角色字段.md](./docs/数据-角色字段.md) |
+| 文档词汇 vs 显示词汇（改数据前必看） | [docs/数据-词汇口径.md](./docs/数据-词汇口径.md) |
+| 档位词自定义、攻略图呈现约定 | [docs/数据-档位与攻略图.md](./docs/数据-档位与攻略图.md) |
+| v2 数据结构、备注行、主词条括注、ref 写法 | [docs/数据-文档结构.md](./docs/数据-文档结构.md) |
+| 新增 / 修改角色、每天回写、行文约定 | [docs/数据-写作与回写.md](./docs/数据-写作与回写.md) |
+| Word→JSON、图鉴索引脚本 | [docs/脚本-文档与索引.md](./docs/脚本-文档与索引.md) |
+| 图形化编辑器、保存即发布 | [docs/脚本-编辑器与发布.md](./docs/脚本-编辑器与发布.md) |
+| 解析告警（防呆，不静默） | [docs/脚本-解析告警.md](./docs/脚本-解析告警.md) |
+| 测试命令、前置与跳过、CI 与 CodeQL | [docs/测试.md](./docs/测试.md) |
+| 待办与规划 | [docs/待办与规划.md](./docs/待办与规划.md) |
+| 许可、字体、版权声明、数据来源 | [docs/许可与来源.md](./docs/许可与来源.md) |
 
-## 资源来源与许可
+`docs/private/` 是本机信息，**不入库**，新克隆上不存在。
 
-- **miao-plugin**（https://github.com/yoimiya-kokomi/miao-plugin ，MIT）：本插件复用其图鉴版式、字体、图标、别名与面板取数；渲染时按相对路径引用其 `resources/` 下的资产。
-- **派生资源**：`resources/common/bg/page-{元素}.webp` 由 miao `resources/common/bg/bg-{元素}.webp` 经扩图（上下补镜像+模糊续画）得到，**为派生作品，同样遵循 MIT**，原始版权归 miao-plugin 作者所有。
+## 致谢
+
+- [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin)（MIT）— 图鉴版式、字体、图标、别名与面板取数
+- [Atlas-Plugin](https://github.com/AxiuCN/Atlas-Plugin) — 图鉴资源补充与 v2 行构造器参考
+- [mhydps.cn](https://www.mhydps.cn/) — 榜单与幽境危战数据
+- 第三方组件、移植与许可见 [NOTICE.md](./NOTICE.md)
+
+## 许可
+
+| 范围 | 许可 |
+|---|---|
+| 代码（`src/`、`lib/`、`scripts/`、`resources/`） | [PolyForm Noncommercial 1.0.0](./LICENSE) |
+| 数据与文档（`data/`、`templates/`、`guide.html`、`guide.md`） | [CC BY-NC-SA 4.0](./LICENSE-DATA) |
+
+- 字体的商业条款、数据来源与第三方许可：[docs/许可与来源.md](./docs/许可与来源.md) · [NOTICE.md](./NOTICE.md)。
+- 本项目为非官方整理，与米哈游 / HoYoverse 无隶属或合作关系；游戏内容版权归米哈游所有。
