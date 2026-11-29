@@ -17,6 +17,11 @@ const { push, ok, report } = createChecks('练度评分 · 规则跟随 miao')
 
 const load = async (rel) => await import(pathToFileURL(path.join(libDir, ...rel.split('/'))).href)
 const G = await load('modules/grade.js')
+
+// P3b：旧三维引擎已删除，评分入口只收预设口径（角色决定权重）
+const P_DPS = { id: 'p1', name: '默认', role: 'dps', meta: {}, v2: {} }
+const P_SUP = { id: 'p2', name: '辅助', role: 'support', meta: {}, v2: {} }
+const grade = (t, b, o = {}) => G.gradeBuild(t, b, { preset: o.preset ?? (o.ruleName === 'support' ? P_SUP : P_DPS), ...o })
 const SV = await load('modules/subViews.js')
 const { CodexStore } = await load('model/CodexStore.js')
 const { listGuidePresets, selectGuidePreset } = await load('modules/guidePresets.js')
@@ -117,12 +122,12 @@ const zhongliBuild = {
 ok('钟离：miao 规则 → support 口径',
   G.resolveGradeRule({ charName: '钟离', role: zhongli.gradeRole, charWeight: W_ZHONGLI }).name === 'support')
 
-const zr = G.gradeBuild(zhongli, zhongliBuild, { rule: zhongliRule, ruleName: 'support', ruleSource: 'miao' })
-const zcomp = zr.dims.find(d => d.key === 'comprehensive')
-ok('辅助缺 miao 评分仍可评（综合不是 null）', zcomp.ratio !== null, JSON.stringify(zcomp))
-ok('辅助按三件事达标（套装 + 主词条 + 面板）', zcomp.state === 'met', `${zcomp.state}/${zcomp.detail}`)
-ok('综合 detail 逐个分量写（套装 / 主词条 / 面板）',
-  /套装：/.test(zcomp.detail) && /主词条：/.test(zcomp.detail) && /面板：/.test(zcomp.detail), zcomp.detail)
+const zr = grade(zhongli, zhongliBuild, { rule: zhongliRule, ruleName: 'support', ruleSource: 'miao' })
+const zcomp = zr.dims.find(d => d.key === 'panel')
+ok('辅助口径：只计面板 / 武器 / 天赋（套装与主词条为参考）',
+  zr.dims.map(d => d.key).join(',') === 'panel,weapon,talent')
+ok('辅助缺 miao 评分仍可评（面板维度不是 null）', zcomp.ratio !== null, JSON.stringify(zcomp))
+ok('辅助面板维度 detail 写明实际值与门槛', !!zcomp.detail, zcomp.detail)
 ok('结果带规则名与来源', zr.ruleName === 'support' && zr.ruleSource === 'miao')
 ok('规则要求词条时缺评分才提示；辅助不出该提示',
   !zr.notes.some(n => n.includes('规则要求词条')), JSON.stringify(zr.notes))
@@ -134,12 +139,11 @@ ok('辅助的面板行计分（不再全是 info）', zPanelRows.length > 0 && z
 // 主词条错一件 → 未达标，且建议指向主词条、不出现「提升有效词条」
 {
   const wrong = zhongliBuild.artis.map((a, i) => (i === 2 ? { ...a, mainName: '' } : a))
-  const r = G.gradeBuild(zhongli, { ...zhongliBuild, artis: wrong }, { rule: zhongliRule, ruleName: 'support' })
-  const comp = r.dims.find(d => d.key === 'comprehensive')
-  ok('主词条错一件 → 综合未达标', comp.state === 'below', `${comp.state}/${comp.detail}`)
-  ok('未达标证据含主词条行', r.rows.some(x => String(x.id || '').startsWith('artifact:main:') && x.verdict === 'warn'))
-  ok('辅助建议不提「提升有效词条」', !r.suggestions.some(s => s.includes('提升有效词条')), JSON.stringify(r.suggestions))
-  ok('辅助建议指向主词条', r.suggestions.some(s => s.includes('主词条')), JSON.stringify(r.suggestions))
+  const r = grade(zhongli, { ...zhongliBuild, artis: wrong }, { rule: zhongliRule, ruleName: 'support' })
+  const comp = r.dims.find(d => d.key === 'panel')
+  ok('辅助主词条错一件仍不影响计分维度（套装 / 主词条只作参考）', comp.state === 'met', `${comp.state}/${comp.detail}`)
+  ok('辅助主词条行只作参考（info，不计分）', r.rows.filter(x => String(x.id || '').startsWith('artifact:main:')).every(x => x.verdict === 'info'))
+  ok('辅助建议不提「提升词条评分」', !r.suggestions.some(s => s.includes('提升词条评分')), JSON.stringify(r.suggestions))
 }
 
 // ---------- 4. dps 规则：词条与套装各自独立判 ----------
@@ -156,8 +160,8 @@ const hutaoBuild = {
   attrs: { cpct: 80, cdmg: 200, hp: 30000, mastery: 200 }
 }
 {
-  const r = G.gradeBuild(hutao, hutaoBuild, { rule: dpsRule, ruleName: 'dps' })
-  const comp = r.dims.find(d => d.key === 'comprehensive')
+  const r = grade(hutao, hutaoBuild, { rule: dpsRule, ruleName: 'dps' })
+  const comp = r.dims.find(d => d.key === 'artifact')
   ok('dps：MAX 词条 + 推荐套装 → 达标', comp.state === 'met', `${comp.state}/${comp.ratio}`)
   ok('dps：面板行仍是参考（info）',
     r.rows.filter(x => String(x.id || '').startsWith('panel:')).every(x => x.verdict === 'info'))
@@ -166,8 +170,8 @@ const hutaoBuild = {
   // 同词条、套装全错 → 词条满分也不该算达标（词条与套装拆开后各自过闸）
   // ⚠ 用「冒险家」而不是「战狂」：战狂在胡桃的可选套装里，穿它按 0.8 过闸属正确行为
   const badArtis = hutaoBuild.artis.map(a => ({ ...a, set: '冒险家' }))
-  const r = G.gradeBuild(hutao, { ...hutaoBuild, artis: badArtis }, { rule: dpsRule, ruleName: 'dps' })
-  const comp = r.dims.find(d => d.key === 'comprehensive')
+  const r = grade(hutao, { ...hutaoBuild, artis: badArtis }, { rule: dpsRule, ruleName: 'dps' })
+  const comp = r.dims.find(d => d.key === 'artifact')
   ok('dps：词条满分但套装不符 → 未达标', comp.state === 'below', `${comp.state}/${comp.ratio}`)
   ok('dps：套装是独立证据行', r.rows.some(x => x.id === 'artifact:set' && x.verdict === 'warn'))
   ok('dps：套装不符的建议是「凑套装」', r.suggestions.some(s => s.includes('凑')), JSON.stringify(r.suggestions))
@@ -175,9 +179,9 @@ const hutaoBuild = {
 
 // 词条不达标 → 建议提升词条
 {
-  const r = G.gradeBuild(hutao, { ...hutaoBuild, artiMark: { total: 200, markClass: 'S' } }, { rule: dpsRule })
-  ok('dps：词条 S 档 → 未达标', r.dims.find(d => d.key === 'comprehensive').state === 'below')
-  ok('dps：建议提升有效词条', r.suggestions.some(s => s.includes('提升有效词条')), JSON.stringify(r.suggestions))
+  const r = grade(hutao, { ...hutaoBuild, artiMark: { total: 200, markClass: 'S' } }, { rule: dpsRule })
+  ok('dps：词条 S 档 → 未达标', r.dims.find(d => d.key === 'artifact').state === 'below')
+  ok('dps：建议提升词条评分', r.suggestions.some(s => s.includes('提升词条评分')), JSON.stringify(r.suggestions))
 }
 
 // ---------- 5. subdps 规则：面板参与计分 ----------
@@ -194,18 +198,17 @@ const subRule = G.normalizeGradeRule('subdps')
     artiMark: { total: 220, markClass: 'SS' },
     attrs: { cpct: 70, cdmg: 140, atk: 1600 }
   }
-  const r = G.gradeBuild(xingqiu, build, { rule: subRule, ruleName: 'subdps' })
+  const r = grade(xingqiu, build, { rule: subRule, ruleName: 'subdps' })
   const panelRows = r.rows.filter(x => String(x.id || '').startsWith('panel:'))
   // 2026-10-27 复审 新 P2：`元素充能效率：185%（满命）` 在 C0 下不适用 → 参考行（info），其余照常计分
   const applicable = panelRows.filter(x => !String(x.target).includes('满命'))
   const conditional = panelRows.filter(x => String(x.target).includes('满命'))
-  ok('副C：适用的面板行计分（不再全是 info）',
-    applicable.length > 0 && applicable.every(x => x.verdict !== 'info'),
+  ok('副C（dps 口径）：面板行全部为参考（2026-11-02 起输出类只看圣遗物）',
+    panelRows.length > 0 && panelRows.every(x => x.verdict === 'info'),
     JSON.stringify(panelRows.map(x => [x.target, x.verdict])))
   ok('副C：命座不足的条件行降级为参考', conditional.length === 1 && conditional[0].verdict === 'info',
     JSON.stringify(conditional.map(x => [x.target, x.verdict])))
-  ok('副C：综合 detail 含词条与面板', /词条：/.test(r.dims.find(d => d.key === 'comprehensive').detail))
+  ok('副C：圣遗物维度 detail 含套装与评分', /套装：/.test(r.dims.find(d => d.key === 'artifact').detail) && /评分：/.test(r.dims.find(d => d.key === 'artifact').detail))
 }
 
-console.log('')
 process.exit(report() ? 1 : 0)

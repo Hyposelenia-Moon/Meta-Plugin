@@ -23,27 +23,9 @@
 import { normalizeRuleRole, presetWeights } from './guidePresets.js'
 import type { GuidePreset } from './guidePresets.js'
 
-/** 评分维度（comprehensive 仅用于兼容旧调用） */
-export type GradeDimKey = 'comprehensive' | 'artifact' | 'panel' | 'weapon' | 'talent'
+/** 评分维度（权重由预设定位决定，见 guidePresets 的 PRESET_WEIGHTS） */
+export type GradeDimKey = 'artifact' | 'panel' | 'weapon' | 'talent'
 
-/**
- * 默认权重（写死；权重会按"可评维度"归一）
- *
- * `comprehensive` = 旧「面板 30 + 圣遗物 35」合并而来。
- */
-export const DEFAULT_WEIGHTS: Record<'comprehensive' | 'weapon' | 'talent', number> = {
-  comprehensive: 65,
-  weapon: 20,
-  talent: 15
-}
-
-/**
- * 综合（圣遗物）维度的**达标线**（2026-10-18 用户反馈：40 多词条、miao 评分 ACE 仍被要求"继续提升"）。
- *
- * 原有 `ratio >= 1` 等于"必须 miao 满分（MAX）才算达标"，而综合分 = 0.8×词条档 + 0.2×套装，
- * ACE(0.95) + 推荐套装(1) 只有 0.96 → 永远判未达标，跟进阶建议互相打脸。
- * 现在按 miao 的 **ACE 档**作为达标线；武器 / 天赋仍按 100% 判（它们本来就是离散档位）。
- */
 export const COMPREHENSIVE_MET_RATIO = 0.95
 
 /**
@@ -1116,60 +1098,6 @@ export function scoreParts (targets: GuideTargets, build: BuildSnapshot, opts: {
   }
 }
 
-/**
- * 综合维度：按规则聚合四个分量
- *
- * 规则决定「谁参与加权」与「谁必须过线」；加权分只用于三维条、毕业档与总分，
- * 达标由 `floors` 决定 —— 这样不会出现「综合 96% 却写未达标」这类矛盾（复审 R2）。
- */
-function comprehensiveDimFromParts (parts: PartScores, rule: GradeRule): GradeDim {
-  const label = '综合'
-  const weightOf = (k: PartKey): number => Number(rule.weights[k]) || 0
-  const active = PART_KEYS.filter(k => weightOf(k) > 0 && parts[k].ratio !== null)
-  const anyTarget = PART_KEYS.some(k => parts[k].reason !== 'target-missing')
-  const detailOf = (): string => PART_KEYS
-    .filter(k => weightOf(k) > 0 || parts[k].ratio !== null)
-    .map(k => `${PART_LABEL[k]}：${parts[k].detail}`)
-    .join('；')
-
-  if (rule.requireMark && weightOf('mark') > 0 && parts.mark.ratio === null) {
-    return {
-      key: 'comprehensive',
-      label,
-      ratio: null,
-      weight: 0,
-      detail: `${detailOf() || parts.mark.detail}（规则要求词条评分，暂不计分）`,
-      state: 'unknown',
-      reason: 'data-missing'
-    }
-  }
-  if (active.length < (rule.minParts ?? 2)) {
-    return {
-      key: 'comprehensive',
-      label,
-      ratio: null,
-      weight: 0,
-      detail: detailOf() || '攻略没有可评的圣遗物目标',
-      state: anyTarget ? 'unknown' : 'unscored',
-      reason: anyTarget ? 'data-missing' : 'target-missing'
-    }
-  }
-  const weightSum = active.reduce((s, k) => s + weightOf(k), 0)
-  const ratio = active.reduce((s, k) => s + weightOf(k) * (parts[k].ratio as number), 0) / (weightSum || 1)
-  const failed = active.filter(k => {
-    const floor = Number(rule.floors[k])
-    return Number.isFinite(floor) && (parts[k].ratio as number) + 1e-9 < floor
-  })
-  return {
-    key: 'comprehensive',
-    label,
-    ratio,
-    weight: 0,
-    detail: detailOf(),
-    state: failed.length === 0 ? 'met' : 'below'
-  }
-}
-
 function scoreWeapon (targets: GuideTargets, build: BuildSnapshot): GradeDim {
   const label = '武器'
   const weaponSpecial = targets.weapon.special || []
@@ -1295,64 +1223,12 @@ export function rankOf (total: number, thresholds = DEFAULT_RANK_THRESHOLDS): st
 }
 
 /** 主评分：攻略目标 × 玩家配装 → 总分 / 档位 / 对比表 / 建议 */
-export function gradeBuild (targets: GuideTargets, build: BuildSnapshot, opts: GradeOptions = {}): GradeResult {
-  if (opts.preset) return gradePresetBuild(targets, build, opts as GradeOptions & { preset: GuidePreset })
-  const weights: Partial<Record<GradeDimKey, number>> = { ...DEFAULT_WEIGHTS, ...(opts.weights || {}) }
-  /*
-   * 规则（2026-10-25）：调用方传「角色绑定的规则」；没传时按定位兜底
-   * （数据表 → 配置 → 全局的解析在 app 层做，见 `resolveGradeRule()`）。
-   */
-  const rule = opts.rule ?? resolveGradeRule({ charName: targets.charName, role: targets.gradeRole }).rule
-  const parts = opts.parts ?? scoreParts(targets, build, opts)
-  const compDim = comprehensiveDimFromParts(parts, rule)
-  const dims = [compDim, scoreWeapon(targets, build), scoreTalent(targets, build)]
-
-  // 只对"有目标"的维度加权（缺项不扣分），权重重归一
-  const scored = dims.filter(d => d.ratio !== null)
-  const weightSum = scored.reduce((s, d) => s + (Number(weights[d.key]) || 0), 0)
-  for (const d of dims) d.weight = d.ratio === null ? 0 : (Number(weights[d.key]) || 0) / (weightSum || 1)
-
-  const total = scored.length ? scored.reduce((s, d) => s + d.ratio! * d.weight, 0) * 100 : 0
-  const panelInfo = panelTierOf(compDim.ratio, build, targets, opts.panelTiers)
-
-  const notes: string[] = []
-  if (cappedNote(targets, build, panelInfo.capped)) {
-    notes.push(`等级 ${build.level} 未达建议等级 ${targets.levelText}（毕业档按门槛最高「小毕业」）`)
-  }
-  for (const d of dims) if (d.ratio === null) notes.push(`${d.label}：${d.detail}（不计入总分）`)
-  // 只有规则要求词条评分时才提示（辅助口径不看词条，缺评分不是问题）
-  if (!build.artiMark && (Number(rule.weights.mark) || 0) > 0) {
-    notes.push('圣遗物评分：未取到词条评分（该角色规则要求词条，综合判待评）')
-  }
-
-  const rows = buildCompareRows(targets, build, { ...opts, rule, parts })
-  const suggestionRows = buildSuggestionRows(targets, build, dims, compDim, { ...opts, rule, parts })
-  const suggestions = suggestionRows.map(s => s.text)
-
-  /*
-   * `assessable`：只要有一个维度是**未知**（数据没取到），总分就不可信 —— 2026-10-15 UI 契约
-   * （设计规格 §12.2 采用默认：必需计分数据未知时隐藏总分并标"待评"，仍展示已知维度；
-   * **不改变分母**，因此这里只加标记，`total`/`rank` 的计算口径与旧版逐字一致）。
-   * 攻略缺该项（`unscored`）不算未知：那是现行"不计入分母"的口径。
-   */
-  const assessable = scored.length > 0 && !dims.some(d => d.state === 'unknown')
-
-  return {
-    charName: targets.charName || build.charName,
-    total: Number(total.toFixed(1)),
-    rank: rankOf(total),
-    dims,
-    panelTier: panelInfo.tier,
-    rows,
-    suggestions,
-    suggestionRows,
-    assessable,
-    notes,
-    ruleName: opts.ruleName ?? 'auto',
-    ruleSource: opts.ruleSource
-  }
-}
-
+/**
+ * 评分入口（2026-11-29 P3b：旧三维引擎删除，只保留独立预设口径）
+ *
+ * 目标 → `assessTargets()` 的四维判定 → 加权总分 / 档位 / 对比行 / 提升建议。
+ * 权重来自预设（`presetWeights()`），规则只用于对比行的「是否计分方向」判断。
+ */
 /** 预设目标已隔离：所有适用面板目标参与，不跨方向择优。 */
 /**
  * 四维评测（2026-11-29 P3a：从 `gradePresetBuild()` 抽出，供展示层与后续引擎共用）
@@ -1424,7 +1300,7 @@ export function assessTargets (targets: GuideTargets, build: BuildSnapshot, opts
   const talent = scoreTalent(targets, build)
   if (targets.talent.length && (build.hasTalent === false || targets.talent.some(t => !Number.isFinite(build.talent?.[t.key])))) Object.assign(talent, { ratio: null, state: 'unknown', reason: 'data-missing', detail: '天赋数据不全' })
   const dims = [...(opts.preset.role === 'dps' || weights.artifact > 0 ? [artifact] : []), panel, weapon, talent]
-  const weightOf = (key: GradeDimKey): number => key === 'comprehensive' ? 0 : weights[key]
+  const weightOf = (key: GradeDimKey): number => weights[key]
   for (const d of dims) if (weightOf(d.key) === 0) Object.assign(d, { ratio: null, state: 'unscored', detail: `${d.detail}（权重为 0，仅供参考）` })
   /* 角色等级：隐藏维度，不出口进度条；攻略写了建议等级才参与，达标 100%、不达标 0% */
   const levelWeight = Number(weights.level) || 0
@@ -1434,13 +1310,13 @@ export function assessTargets (targets: GuideTargets, build: BuildSnapshot, opts
     level: { target: levelTarget, ratio: levelRatio, weight: levelWeight }, equippedWeaponName }
 }
 
-function gradePresetBuild (targets: GuideTargets, build: BuildSnapshot, opts: GradeOptions & { preset: GuidePreset }): GradeResult {
+export function gradeBuild (targets: GuideTargets, build: BuildSnapshot, opts: GradeOptions & { preset: GuidePreset }): GradeResult {
   const weights = presetWeights(opts.preset)
   const { parts, applicableMain, dims, weapon, level, equippedWeaponName } = assessTargets(targets, build, opts)
   const levelWeight = level.weight
   const levelTarget = level.target
   const levelRatio = level.ratio
-  const weightOf = (key: GradeDimKey): number => key === 'comprehensive' ? 0 : weights[key]
+  const weightOf = (key: GradeDimKey): number => weights[key]
   const scored = dims.filter(d => d.ratio !== null && weightOf(d.key) > 0)
   const weightSum = scored.reduce((s, d) => s + weightOf(d.key), 0) + (levelRatio !== null ? levelWeight : 0)
   for (const d of scored) d.weight = weightSum ? weightOf(d.key) / weightSum : 0
@@ -1515,8 +1391,9 @@ function gradePresetBuild (targets: GuideTargets, build: BuildSnapshot, opts: Gr
   const panelInfo = panelTierOf(assessable ? total / 100 : null, build, targets, opts.panelTiers)
   const notes = dims.filter(d => d.ratio === null).map(d => `${d.label}：${d.detail}（${d.state === 'unknown' ? '数据待补齐，暂不显示总分' : '不计入总分'}）`)
   if (panelInfo.capped) notes.push(`等级 ${build.level} 未达建议等级 ${targets.levelText}（毕业档按门槛最高「小毕业」）`)
+  const topRows = suggestionRows.slice(0, 4)
   return { charName: targets.charName || build.charName, total: Number(total.toFixed(1)), rank: rankOf(total), dims,
-    panelTier: panelInfo.tier, rows, suggestionRows, suggestions: suggestionRows.map(s => s.text), assessable, notes,
+    panelTier: panelInfo.tier, rows, suggestionRows: topRows, suggestions: topRows.map(s => s.text), assessable, notes,
     ruleName: opts.ruleName ?? opts.preset.name, ruleSource: opts.ruleSource }
 }
 
@@ -1688,121 +1565,4 @@ export interface SuggestionView {
   evidenceIds: string[]
   priority: number
   priorityBasis: 'cost-step'
-}
-
-/** 提升建议（按"投入产出"排序，最多 4 条） —— 返回带证据绑定的行；字符串版由它派生 */
-export function buildSuggestionRows (targets: GuideTargets, build: BuildSnapshot, dims: GradeDim[], compDim: GradeDim, opts: GradeOptions = {}): SuggestionView[] {
-  const out: SuggestionView[] = []
-  const add = (id: string, text: string, evidenceIds: string[]): void => {
-    out.push({ id, text, evidenceIds: evidenceIds.filter(Boolean), priority: out.length + 1, priorityBasis: 'cost-step' })
-  }
-
-  // ① 天赋（投入最小）
-  const talentMiss = targets.talent.filter(t => (Number(build.talent?.[t.key]) || 0) < t.target)
-  if (talentMiss.length) {
-    add('talent', `天赋：${talentMiss.map(t => `${t.key} ${Number(build.talent?.[t.key]) || 0}→${t.target}`).join('、')}（投入最小）`,
-      talentMiss.map(t => `talent:${t.key}`))
-  }
-
-  // ② 主词条（圣遗物里最直接的一步）—— 与对比行同一判据（含命座条件），避免"页面说达标、建议让换"
-  const mainMiss = targets.mainStats.filter(t => {
-    const piece = (build.artis || []).find(a => a.slot === t.slot)
-    return piece && !mainStatAcceptable(t, piece.mainName, Number(build.cons) || 0)
-  })
-  if (mainMiss.length) {
-    add('mainstat', `主词条：${mainMiss.map(t => `${t.slot}换「${t.optionViews[0]?.name || t.options[0]}」`).join('、')}`,
-      mainMiss.map(t => `artifact:main:${t.slot}`))
-  }
-
-  /*
-   * ③ 综合（2026-10-25：按规则给「套装 / 词条 / 面板」里真正没过闸的那几项）
-   *
-   * 权重从高到低取最多 2 条；判据与对比行、计分完全同源（`scoreParts()`），
-   * 不再出现「页面说达标、建议让换」或「未达标却建议提升词条」。
-   */
-  {
-    const rule = opts.rule
-    const parts = opts.parts ?? scoreParts(targets, build, opts)
-    if (compDim.ratio !== null && rule) {
-      const weightOf = (k: PartKey): number => Number(rule.weights[k]) || 0
-      const floorOf = (k: PartKey): number => Number(rule.floors[k])
-      const ratioOf = (k: PartKey): number => (parts[k].ratio === null ? 1 : (parts[k].ratio as number))
-      const items: Array<{ id: string, weight: number, text: string, evidence: string[] }> = []
-
-      if (weightOf('set') > 0 && Number.isFinite(floorOf('set')) && ratioOf('set') < floorOf('set')) {
-        const want = targets.artifact.recommend[0] || targets.artifact.optional[0] || ''
-        const first = parseSetSpecs([want])[0]
-        items.push({
-          id: 'artifact:set',
-          weight: weightOf('set'),
-          text: first?.kind === 'pair' ? `圣遗物：凑推荐 2+2（${first.label}）` : `圣遗物：凑「${want}」4 件`,
-          evidence: ['artifact:set']
-        })
-      }
-
-      if (weightOf('mark') > 0 && Number.isFinite(floorOf('mark')) && ratioOf('mark') < floorOf('mark')) {
-        items.push({
-          id: 'artifact:mark',
-          weight: weightOf('mark'),
-          text: '圣遗物：提升有效词条至 ACE（暴击 / 爆伤 / 攻击等）',
-          evidence: ['artifact:mark']
-        })
-      }
-
-      if (weightOf('panel') > 0 && Number.isFinite(floorOf('panel')) && ratioOf('panel') < floorOf('panel')) {
-        const cons = Number(build.cons) || 0
-        const gaps: Array<{ text: string, id: string }> = []
-        for (const t of targets.panel) {
-          if (!condSatisfied(t.cond, cons, String(build.weapon?.name || ''))) continue
-          const actual = Number(build.attrs?.[t.attrKey])
-          if (!Number.isFinite(actual)) continue
-          const dirs = t.groups.length ? t.groups : ['参考']
-          // 只给「计分方向」内的缺口提建议（另一方向仍在参考区，不催）
-          if (parts.panelDirection.length && !dirs.some(d => parts.panelDirection.includes(d))) continue
-          if (t.min > 0 && actual / t.min >= 0.999) continue
-          const unit = t.percent ? '%' : ''
-          gaps.push({
-            text: `${t.name} ${num(Number(actual))}${unit}→${num(t.min)}${unit}`,
-            id: `panel:${dirs.join('+')}:${t.attrKey}`
-          })
-        }
-        if (gaps.length) {
-          items.push({
-            id: 'panel',
-            weight: weightOf('panel'),
-            text: `面板：${gaps.slice(0, 2).map(g => g.text).join('、')}`,
-            evidence: gaps.slice(0, 2).map(g => g.id)
-          })
-        }
-      }
-
-      items.sort((a, b) => b.weight - a.weight)
-      for (const item of items.slice(0, 2)) add(item.id, item.text, item.evidence)
-    }
-  }
-
-  // ④ 武器
-  const weaponDim = dims.find(d => d.key === 'weapon')
-  if (weaponDim?.ratio !== null && weaponDim !== undefined && weaponDim.ratio < 0.75) {
-    add('weapon', `武器：换到推荐档（${targets.weapon.recommend.slice(0, 2).join(' / ')}）`, ['weapon:choice'])
-  }
-
-  // 全部达标：不带证据号（页面显示"通用建议"，不编造 E 号）
-  /*
-   * 2026-10-17 复审修复（#1）：只有**全部维度都真的达标**才说"均已达标"；
-   * 有维度是 unknown（数据没取到）时给补数据提示，绝不把"没数据"说成"已达标"。
-   */
-  if (!out.length) {
-    const hasUnknown = dims.some(d => d.state === 'unknown')
-    const below = dims.filter(d => d.state === 'below')
-    /*
-     * 2026-10-18 复审 R2：兜底文案必须跟**维度真实状态**一致 ——
-     * 之前只排除 unknown，`综合 92% (below)` + 武器/天赋达标 时会打出「各维度均已达标」，
-     * 与 02 三维里的「!未达标」自相矛盾。现在低于达标线的维度一律不算"已达标"。
-     */
-    if (hasUnknown) add('data-gap', '数据不全：先补上缺失的装备 / 圣遗物信息再评估，暂不判定达标', ['data-gap'])
-    else if (below.length) add('below-kept', `未达标：${below.map(d => `${d.label} ${Math.round((d.ratio ?? 0) * 100)}%`).join('、')}（按上面的对比项逐条优化）`, ['below-kept'])
-    else add('all-met', '各维度均已达标', [])
-  }
-  return out.slice(0, 4)
 }

@@ -18,6 +18,11 @@ const { push, ok, report } = createChecks('攻略目标条件标注（含全库�
 
 const load = async (rel) => await import(pathToFileURL(path.join(libDir, ...rel.split('/'))).href)
 const G = await load('modules/grade.js')
+
+// P3b：旧三维引擎已删除，评分入口只收预设口径（角色决定权重）
+const P_DPS = { id: 'p1', name: '默认', role: 'dps', meta: {}, v2: {} }
+const P_SUP = { id: 'p2', name: '辅助', role: 'support', meta: {}, v2: {} }
+const grade = (t, b, o = {}) => G.gradeBuild(t, b, { preset: o.preset ?? (o.ruleName === 'support' ? P_SUP : P_DPS), ...o })
 const SV = await load('modules/subViews.js')
 const { CodexStore } = await load('model/CodexStore.js')
 const { listGuidePresets, selectGuidePreset } = await load('modules/guidePresets.js')
@@ -90,12 +95,12 @@ const projectGuide = (guide, id) => {
     hasMark: true
   })
 
-  const rowOf = (cons) => G.gradeBuild(targets, buildOf(cons)).rows.find(r => r.id === 'artifact:main:理之冠')
+  const rowOf = (cons) => grade(targets, buildOf(cons)).rows.find(r => r.id === 'artifact:main:理之冠')
   ok('6 命戴生命头 → 达标（用户现场：修前判未达标）', rowOf(6)?.verdict === 'ok', JSON.stringify(rowOf(6)))
   ok('2 命戴生命头 → 达标（刚好满足门槛）', rowOf(2)?.verdict === 'ok')
   ok('0 命戴生命头 → 未达标（条件项确实起作用，不是一律放过）', rowOf(0)?.verdict === 'warn')
 
-  const sugOf = (cons) => G.gradeBuild(targets, buildOf(cons)).suggestionRows.map(s => s.text).join('\n')
+  const sugOf = (cons) => grade(targets, buildOf(cons)).suggestionRows.map(s => s.text).join('\n')
   ok('6 命不再被建议"理之冠换生命值以外的头"', !/理之冠/.test(sugOf(6)), sugOf(6))
   ok('0 命仍会被建议换头（建议与对比行同源）', /理之冠/.test(sugOf(0)), sugOf(0))
 
@@ -120,7 +125,7 @@ const projectGuide = (guide, id) => {
     ok('百分比目标带 percent 标记（当前值要补 %）', cpct?.percent === true && hp?.percent === false)
 
     // 参考行的稳定键与单位（审核 4.3：列语义"当前 / 参考目标"，百分比带 %）
-    const rows = G.gradeBuild(targets, buildOf(6)).rows
+    const rows = grade(targets, buildOf(6)).rows
     const hpRow = rows.find(r => r.id?.startsWith('panel:') && r.name === '生命值')
     const cpctRow = rows.find(r => r.id?.startsWith('panel:') && r.name === '暴击率')
     ok('无方向参考行使用「参考」稳定键',
@@ -197,7 +202,7 @@ const projectGuide = (guide, id) => {
     attrs: { cpct: 70, cdmg: 140, atk: 1600, recharge: 100 }
   })
   for (const cons of [0, 6]) {
-    const r = G.gradeBuild(targets, buildFor(cons), { rule, ruleName: 'support' })
+    const r = grade(targets, buildFor(cons), { rule, ruleName: 'support' })
     const row = r.rows.find(x => x.id === 'panel:参考:recharge')
     ok(`C${cons}：条件型面板行保留条件标注`, !!row && String(row.target).includes('满命'), String(row?.target))
     if (cons === 0) {

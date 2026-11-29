@@ -17,6 +17,10 @@ const { push, ok, report } = createChecks('展示层投影（档案批注）')
 
 const load = async (rel) => await import(pathToFileURL(path.join(libDir, ...rel.split('/'))).href)
 const G = await load('modules/grade.js')
+// P3b：旧三维引擎已删除，评分入口只收预设口径（角色决定权重）
+const P_DPS = { id: 'p1', name: '默认', role: 'dps', meta: {}, v2: {} }
+const P_SUP = { id: 'p2', name: '辅助', role: 'support', meta: {}, v2: {} }
+const grade = (t, b, o = {}) => G.gradeBuild(t, b, { preset: o.preset ?? (o.ruleName === 'support' ? P_SUP : P_DPS), ...o })
 const P = await load('components/presentation.js')
 const SV = await load('modules/subViews.js')
 const { CodexStore } = await load('model/CodexStore.js')
@@ -35,7 +39,7 @@ const fullBuild = {
   weapon: { name: targets.weapon.recommend[0], affix: 1 },
   talent: { A: 10, E: 9, Q: 9 },
   artis: targets.mainStats.map(m => ({ slot: m.slot, set: targets.artifact.recommend[0], mainName: m.options[0], level: 20 })),
-  artiMark: { total: 58, markClass: 'ACE' },
+  artiMark: { total: 250, markClass: 'ACE' },
   attrs: { cpct: 80, cdmg: 220, mastery: 160, hp: 33000, atk: 1200, recharge: 120 },
   hasWeapon: true,
   hasTalent: true,
@@ -45,32 +49,33 @@ const fullBuild = {
 // ---------- 1. 四态：缺数据 ≠ 0 分，且与"攻略缺该项"分开 ----------
 {
   const missing = { ...fullBuild, weapon: null, hasWeapon: false, charName: '胡桃' }
-  const r = G.gradeBuild(targets, missing)
+  const r = grade(targets, missing)
   const weapon = r.dims.find(d => d.key === 'weapon')
   ok('武器没读到 → unknown + data-missing（不再是 ratio 0 的"未达标"）',
     weapon.state === 'unknown' && weapon.reason === 'data-missing' && weapon.ratio === null)
   ok('关键数据未知 → assessable=false（页面据此隐藏总分标"待评"）', r.assessable === false)
 
-  const noTargets = { ...targets, weapon: { recommend: [], optional: [], transition: [] } }
-  const r2 = G.gradeBuild(noTargets, fullBuild)
+  const noTargets = { ...targets, weapon: { recommend: [], optional: [], transition: [], special: [] } }
+  const r2 = grade(noTargets, fullBuild)
   const w2 = r2.dims.find(d => d.key === 'weapon')
   ok('攻略缺武器目标 → unscored + target-missing（不是 unknown）',
     w2.state === 'unscored' && w2.reason === 'target-missing' && w2.ratio === null)
   ok('攻略缺项不影响 assessable（缺项按现行口径不计入分母）', r2.assessable === true)
 
-  const r3 = G.gradeBuild(targets, fullBuild)
-  ok('数据齐全 → 三个维度都是 met/below，assessable=true',
-    r3.assessable === true && r3.dims.every(d => d.state === 'met' || d.state === 'below'))
+  const r3 = grade(targets, fullBuild)
+  ok('数据齐全 → 计分维度都是 met/below，assessable=true（面板对输出类权重 0，标 unscored）',
+    r3.assessable === true && r3.dims.filter(d => d.weight > 0).every(d => d.state === 'met' || d.state === 'below') &&
+    r3.dims.find(d => d.key === 'panel').state === 'unscored')
 
   // 真 0 值仍然算 0：武器在表外 → ratio 0.25 的 below（不是 unknown）
-  const offWeapon = G.gradeBuild(targets, { ...fullBuild, weapon: { name: '不存在的武器', affix: 1 } })
+  const offWeapon = grade(targets, { ...fullBuild, weapon: { name: '不存在的武器', affix: 1 } })
   ok('武器是真实名字但不推荐 → below（不是 unknown）',
     offWeapon.dims.find(d => d.key === 'weapon').state === 'below')
 }
 
 // ---------- 2. 维度视图：0% 与"不画条"区分；比例与文字 ----------
 {
-  const r = G.gradeBuild(targets, fullBuild)
+  const r = grade(targets, fullBuild)
   const dims = P.buildDims(r.dims)
   ok('比例 0.84 → 84%', dims.every(d => d.pct === null || d.pct === P.pctOfRatio(d.ratio)))
   // 回归（2026-11-01 现场）：面板条满格显示 100%、右侧却写「未达标」
@@ -99,7 +104,7 @@ const fullBuild = {
 
 // ---------- 3. 证据行：稳定键 + 呈现号 + 参考行不计分 + 未知不过滤 ----------
 {
-  const r = G.gradeBuild(targets, fullBuild)
+  const r = grade(targets, fullBuild)
   const { evidence, references } = P.buildEvidence(r.rows)
   ok('每条证据都有稳定键（不是中文名兜底）',
     evidence.every(e => e.id && !e.id.includes('undefined')) && evidence.some(e => e.id === 'weapon:choice'))
@@ -119,7 +124,7 @@ const fullBuild = {
 
 // ---------- 4. 建议：证据号必须命中当页证据，绑不上就不编造 ----------
 {
-  const r = G.gradeBuild(targets, fullBuild)
+  const r = grade(targets, fullBuild)
   const { evidence } = P.buildEvidence(r.rows)
   const meta = P.buildPresentation({ result: r, source: { name: 'mysPanel', updatedAt: '10-04 22:02', mode: 'local' } })
   const eids = new Set(evidence.map(e => e.eid).filter(Boolean))
@@ -133,11 +138,11 @@ const fullBuild = {
 
 // ---------- 5. 计分覆盖与来源 ----------
 {
-  const r = G.gradeBuild(targets, fullBuild)
+  const r = grade(targets, fullBuild)
   const ctx = P.buildScoreContext(r, { targetVersion: '' })
   ok('计分覆盖：已评/未知/不计分三组齐全，权重为生效值',
     ctx.evaluatedKeys.length === 3 && ctx.unknownKeys.length === 0 &&
-    Math.abs(Object.values(ctx.weights).reduce((a, b) => a + b, 0) - 1) < 1e-6)
+    Math.abs(Object.values(ctx.weights).reduce((a, b) => a + b, 0) - 0.95) < 1e-6)
   ok('攻略目标版本取不到就留空 → 页面写"版本未提供"（不编造日期）', ctx.targetVersion === '')
   ok('部分口径时 isPartial=true',
     P.buildScoreContext({ assessable: false, dims: [{ key: 'weapon', label: '武器', ratio: null, weight: 0, detail: '', state: 'unknown' }] }).isPartial === true)

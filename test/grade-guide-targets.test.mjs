@@ -16,6 +16,9 @@ const { ok, report } = createChecks('练度：攻略目标与口径（行为）'
 const g = await import(pathToFileURL(path.join(pluginRoot, 'lib', 'modules', 'grade.js')).href)
 const { extractTargets, buildCompareRows, gradeBuild, matchesGuideName } = g
 
+// P3b：旧三维引擎已删除，评分入口必须带预设（角色决定权重）
+const P_DPS = { id: 'p1', name: '默认', role: 'dps', meta: {}, v2: {} }
+
 /** 哥伦比娅攻略的最小重现（与 `data/gi/哥伦比娅.json` 同形状） */
 const guide = {
   schema: 2,
@@ -89,9 +92,9 @@ const emptyView = { metaRows: [], sections: buildV2Sections(guide) }
     artiMark: { total: 60, markClass: 'D' },
     attrs: {}
   }
-  const text = gradeBuild(t, build, {}).suggestions.join('\n')
+  const text = gradeBuild(t, build, { preset: P_DPS }).suggestions.join('\n')
   ok('④ 不出现"凑「…」4 件"', !/凑「.+」4 件/.test(text))
-  ok('④ 低分归因到词条质量', /提升有效词条/.test(text))
+  ok('④ 低分归因到词条质量', /提升词条评分/.test(text), text)
 }
 
 const bad = report()

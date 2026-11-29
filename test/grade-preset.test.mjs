@@ -143,7 +143,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9
 {
   ok('档位阈值写死：100 MAX / 90 ACE / 80 SSS / 60 S / 20 D',
     G.rankOf(100) === 'MAX' && G.rankOf(90) === 'ACE' && G.rankOf(80) === 'SSS' && G.rankOf(60) === 'S' && G.rankOf(20) === 'D')
-  ok('不传 preset 仍是旧三维路径', G.gradeBuild(target(), build()).dims.map(d => d.key).join(',') === 'comprehensive,weapon,talent')
+  ok('不传 preset 时明确失败（旧三维路径已删除）', (() => { try { G.gradeBuild(target(), build()); return false } catch { return true } })())
   ok('对比表不再有命座行', !run().rows.some(r => r.id === 'cons:key' || r.group === '命座'))
 }
 
