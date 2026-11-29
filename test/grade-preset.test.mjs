@@ -1,7 +1,7 @@
 /** 可选攻略预设评分（2026-11-02 毕业标准重构后的口径）：纯合成数据行为测试，不读写攻略、不联网。 */
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, libDir } from './_helper.mjs'
+import { createChecks, fixturesDir, libDir, readText } from './_helper.mjs'
 
 const { ok, report } = createChecks('练度 · 独立预设四维评分')
 const root = process.env.META_GRADE_TEST_LIB || libDir
@@ -145,6 +145,65 @@ const near = (a, b) => Math.abs(a - b) < 1e-9
     G.rankOf(100) === 'MAX' && G.rankOf(90) === 'ACE' && G.rankOf(80) === 'SSS' && G.rankOf(60) === 'S' && G.rankOf(20) === 'D')
   ok('不传 preset 仍是旧三维路径', G.gradeBuild(target(), build()).dims.map(d => d.key).join(',') === 'comprehensive,weapon,talent')
   ok('对比表不再有命座行', !run().rows.some(r => r.id === 'cons:key' || r.group === '命座'))
+}
+
+/*
+ * 2026-11-29 P3a：`assessTargets()` 抽取的黄金快照。
+ * 快照文件由抽取前的 `gradeBuild({ preset })` 生成，抽取后必须逐字相同——
+ * 维度比例 / 状态 / 权重 / 详情 / 等级判定一并比对，防止重构改掉口径。
+ */
+{
+  const golden = JSON.parse(readText(path.join(fixturesDir, 'grade-assess.golden.json')))
+  const dimsOf = (dims) => dims.map(d => ({
+    key: d.key, label: d.label, ratio: d.ratio, state: d.state, weight: d.weight, detail: d.detail,
+    ...(d.reason ? { reason: d.reason } : {})
+  }))
+  const condTarget = target({
+    panel: [
+      { raw: '元素精通:800（非讨龙）', name: '元素精通', attrKey: 'mastery', min: 800, max: 800, groups: ['辅助向'], percent: false, cond: { name: '800', mark: '（非讨龙）', note: '非讨龙' } },
+      { raw: '元素充能效率:220%', name: '元素充能效率', attrKey: 'recharge', min: 220, max: 220, groups: ['辅助向'], percent: true }
+    ],
+    weapon: { recommend: ['讨龙英杰谭'], optional: [], transition: [], special: [] }
+  })
+  const cases = [
+    { name: 'base-dps', t: target(), b: build(), p: preset() },
+    { name: 'mark-235', t: target(), b: build({ artiMark: { total: 235, markClass: 'ACE' } }), p: preset() },
+    { name: 'wrong-set', t: target(), b: build({ artis: build().artis.map(a => ({ ...a, set: '冒险家' })) }), p: preset() },
+    { name: 'weapon-45', t: target(), b: build({ weapon: { name: '推荐剑', affix: 1, level: 45 } }), p: preset() },
+    { name: 'support', t: target(), b: build(), p: preset('support') },
+    { name: 'level-low', t: target({ levelMin: 90 }), b: build({ level: 70 }), p: preset() },
+    { name: 'level-none', t: target({ levelMin: null }), b: build(), p: preset() },
+    { name: 'cond-taolong', t: condTarget, b: build({ attrs: { mastery: 663, recharge: 223.7 }, weapon: { name: '讨龙英杰谭', affix: 5, level: 90 } }), p: preset('support') },
+    { name: 'cond-other', t: condTarget, b: build({ attrs: { mastery: 663, recharge: 223.7 }, weapon: { name: '祭星者之望', affix: 1, level: 90 } }), p: preset('support') },
+    { name: 'no-mark', t: target(), b: build({ artiMark: null }), p: preset() },
+    { name: 'weapon-missing', t: target(), b: build({ weapon: null, hasWeapon: false }), p: preset() },
+    { name: 'talent-missing', t: target(), b: build({ talent: null, hasTalent: false }), p: preset() }
+  ]
+
+  const seen = cases.map(({ name, t, b, p }) => {
+    const r = G.gradeBuild(t, b, { preset: p })
+    const a = G.assessTargets(t, b, { preset: p })
+    return {
+      name,
+      dims: dimsOf(a.dims),
+      total: r.total,
+      rank: r.rank,
+      assessable: r.assessable,
+      level: { target: a.level.target, ratio: a.level.ratio, weight: a.level.weight },
+      engineDims: dimsOf(r.dims),
+      dimsAgree: JSON.stringify(dimsOf(r.dims)) === JSON.stringify(dimsOf(a.dims)),
+      hasMainTargets: Array.isArray(a.applicableMain)
+    }
+  })
+  ok('黄金快照覆盖 12 个用例且名称一致',
+    seen.map(s => s.name).join(',') === golden.map(g => g.name).join(','))
+  ok('assessTargets() 四维判定与抽取前快照逐字一致',
+    seen.filter((s, i) => JSON.stringify({ dims: s.dims, total: s.total, rank: s.rank, assessable: s.assessable }) !== JSON.stringify(golden[i])).map(s => s.name), [])
+  ok('assessTargets() 与 gradeBuild() 输出同一份维度（无二次计算漂移）',
+    seen.filter(s => !s.dimsAgree).map(s => s.name), [])
+  ok('等级判定随预设权重（不参与时 ratio 为 null）',
+    seen.find(s => s.name === 'level-low').level.ratio === 0 && seen.find(s => s.name === 'level-none').level.ratio === null)
+  ok('assessTargets() 返回可复用的主词条锚点', seen.every(s => s.hasMainTargets))
 }
 
 report()

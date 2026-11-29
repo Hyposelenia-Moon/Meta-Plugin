@@ -1354,7 +1354,34 @@ export function gradeBuild (targets: GuideTargets, build: BuildSnapshot, opts: G
 }
 
 /** 预设目标已隔离：所有适用面板目标参与，不跨方向择优。 */
-function gradePresetBuild (targets: GuideTargets, build: BuildSnapshot, opts: GradeOptions & { preset: GuidePreset }): GradeResult {
+/**
+ * 四维评测（2026-11-29 P3a：从 `gradePresetBuild()` 抽出，供展示层与后续引擎共用）
+ *
+ * 只做「攻略目标 vs 当前配装」的判定：维度比例 / 状态 / 详情 / `unscored` 降级与等级判定都在这里，
+ * 不计算总分、不生成对比行与建议 —— 这些仍由调用方负责。语义与抽取前逐字一致。
+ */
+export interface LevelAssessment {
+  /** 攻略建议等级（0 表示没有任何要求） */
+  target: number
+  /** 达标 1 / 未达标 0 / 不参与 null */
+  ratio: number | null
+  /** 预设里的等级权重（百分比数值，如 5） */
+  weight: number
+}
+
+export interface AssessedTargets {
+  parts: PartScores
+  applicableMain: MainStatTarget[]
+  artifact: GradeDim
+  panel: GradeDim
+  weapon: GradeDim
+  talent: GradeDim
+  dims: GradeDim[]
+  level: LevelAssessment
+  equippedWeaponName: string
+}
+
+export function assessTargets (targets: GuideTargets, build: BuildSnapshot, opts: GradeOptions & { preset: GuidePreset }): AssessedTargets {
   const weights = presetWeights(opts.preset)
   const equippedWeaponName = String(build.weapon?.name || '')
   const applicable = targets.panel.filter(t => condSatisfied(t.cond, Number(build.cons) || 0, equippedWeaponName))
@@ -1403,6 +1430,17 @@ function gradePresetBuild (targets: GuideTargets, build: BuildSnapshot, opts: Gr
   const levelWeight = Number(weights.level) || 0
   const levelTarget = Number(targets.levelMin) || 0
   const levelRatio = levelWeight > 0 && levelTarget > 0 ? (Number(build.level) >= levelTarget ? 1 : 0) : null
+  return { parts, applicableMain, artifact, panel, weapon, talent, dims,
+    level: { target: levelTarget, ratio: levelRatio, weight: levelWeight }, equippedWeaponName }
+}
+
+function gradePresetBuild (targets: GuideTargets, build: BuildSnapshot, opts: GradeOptions & { preset: GuidePreset }): GradeResult {
+  const weights = presetWeights(opts.preset)
+  const { parts, applicableMain, dims, weapon, level, equippedWeaponName } = assessTargets(targets, build, opts)
+  const levelWeight = level.weight
+  const levelTarget = level.target
+  const levelRatio = level.ratio
+  const weightOf = (key: GradeDimKey): number => key === 'comprehensive' ? 0 : weights[key]
   const scored = dims.filter(d => d.ratio !== null && weightOf(d.key) > 0)
   const weightSum = scored.reduce((s, d) => s + weightOf(d.key), 0) + (levelRatio !== null ? levelWeight : 0)
   for (const d of scored) d.weight = weightSum ? weightOf(d.key) / weightSum : 0

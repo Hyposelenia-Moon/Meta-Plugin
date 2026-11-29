@@ -1,0 +1,461 @@
+[
+  {
+    "name": "base-dps",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.45,
+        "detail": "套装：推荐套装 4 件（推荐套）；评分：250.0 分（70%）"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "推荐档：推荐剑（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 100,
+    "rank": "MAX",
+    "assessable": true
+  },
+  {
+    "name": "mark-235",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": 0.90625,
+        "state": "below",
+        "weight": 0.45,
+        "detail": "套装：推荐套装 4 件（推荐套）；评分：235.0 分（61%）"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "推荐档：推荐剑（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 95.8,
+    "rank": "ACE",
+    "assessable": true
+  },
+  {
+    "name": "wrong-set",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": 0.7,
+        "state": "below",
+        "weight": 0.45,
+        "detail": "套装：套装不在攻略推荐内；评分：250.0 分（70%）"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "推荐档：推荐剑（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 86.5,
+    "rank": "SSS",
+    "assessable": true
+  },
+  {
+    "name": "weapon-45",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.45,
+        "detail": "套装：推荐套装 4 件（推荐套）；评分：250.0 分（70%）"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 0.85,
+        "state": "below",
+        "weight": 0.25,
+        "detail": "推荐档：推荐剑（等级 45）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 96.3,
+    "rank": "ACE",
+    "assessable": true
+  },
+  {
+    "name": "support",
+    "dims": [
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.45,
+        "detail": "面板 2/2 达标"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "推荐档：推荐剑（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 100,
+    "rank": "MAX",
+    "assessable": true
+  },
+  {
+    "name": "level-low",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.45,
+        "detail": "套装：推荐套装 4 件（推荐套）；评分：250.0 分（70%）"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "推荐档：推荐剑（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 95,
+    "rank": "ACE",
+    "assessable": true
+  },
+  {
+    "name": "level-none",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.47368421052631576,
+        "detail": "套装：推荐套装 4 件（推荐套）；评分：250.0 分（70%）"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.2631578947368421,
+        "detail": "推荐档：推荐剑（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.2631578947368421,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 100,
+    "rank": "MAX",
+    "assessable": true
+  },
+  {
+    "name": "cond-taolong",
+    "dims": [
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.45,
+        "detail": "面板 1/1 达标"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "推荐档：讨龙英杰谭（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 100,
+    "rank": "MAX",
+    "assessable": true
+  },
+  {
+    "name": "cond-other",
+    "dims": [
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": 0.9143749999999999,
+        "state": "below",
+        "weight": 0.45,
+        "detail": "面板 1/2 达标"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 0.3,
+        "state": "below",
+        "weight": 0.25,
+        "detail": "不在攻略推荐内：祭星者之望（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.25,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 78.6,
+    "rank": "SS",
+    "assessable": true
+  },
+  {
+    "name": "no-mark",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": null,
+        "state": "unknown",
+        "weight": 0,
+        "detail": "套装：推荐套装 4 件（推荐套）；评分：未知（0%）",
+        "reason": "data-missing"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.45454545454545453,
+        "detail": "推荐档：推荐剑（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.45454545454545453,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 100,
+    "rank": "MAX",
+    "assessable": false
+  },
+  {
+    "name": "weapon-missing",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.6,
+        "detail": "套装：推荐套装 4 件（推荐套）；评分：250.0 分（70%）"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": null,
+        "state": "unknown",
+        "weight": 0,
+        "detail": "未读取到武器",
+        "reason": "data-missing"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.3333333333333333,
+        "detail": "全部达标"
+      }
+    ],
+    "total": 100,
+    "rank": "MAX",
+    "assessable": false
+  },
+  {
+    "name": "talent-missing",
+    "dims": [
+      {
+        "key": "artifact",
+        "label": "圣遗物",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.6,
+        "detail": "套装：推荐套装 4 件（推荐套）；评分：250.0 分（70%）"
+      },
+      {
+        "key": "panel",
+        "label": "面板",
+        "ratio": null,
+        "state": "unscored",
+        "weight": 0,
+        "detail": "面板 2/2 达标（权重为 0，仅供参考）"
+      },
+      {
+        "key": "weapon",
+        "label": "武器",
+        "ratio": 1,
+        "state": "met",
+        "weight": 0.3333333333333333,
+        "detail": "推荐档：推荐剑（等级 90）"
+      },
+      {
+        "key": "talent",
+        "label": "天赋",
+        "ratio": null,
+        "state": "unknown",
+        "weight": 0,
+        "detail": "天赋数据不全",
+        "reason": "data-missing"
+      }
+    ],
+    "total": 100,
+    "rank": "MAX",
+    "assessable": false
+  }
+]
