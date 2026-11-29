@@ -27,9 +27,9 @@ import type { GuidePreset } from './guidePresets.js'
 export type GradeDimKey = 'comprehensive' | 'artifact' | 'panel' | 'weapon' | 'talent'
 
 /**
- * 默认权重（配置项 `gradeWeights` 可覆盖；权重会按"可评维度"归一）
+ * 默认权重（写死；权重会按"可评维度"归一）
  *
- * `comprehensive` = 旧「面板 30 + 圣遗物 35」合并而来（读旧配置时自动相加，见 `components/config.ts`）。
+ * `comprehensive` = 旧「面板 30 + 圣遗物 35」合并而来。
  */
 export const DEFAULT_WEIGHTS: Record<'comprehensive' | 'weapon' | 'talent', number> = {
   comprehensive: 65,
@@ -37,10 +37,6 @@ export const DEFAULT_WEIGHTS: Record<'comprehensive' | 'weapon' | 'talent', numb
   talent: 15
 }
 
-/** 旧配置里的两个维度键（读入时合并进 `comprehensive`，只为向后兼容） */
-export const LEGACY_WEIGHT_KEYS = ['panel', 'artifact'] as const
-
-/** 面板三档阈值（配置项 `gradePanelTiers` 可覆盖） */
 /**
  * 综合（圣遗物）维度的**达标线**（2026-10-18 用户反馈：40 多词条、miao 评分 ACE 仍被要求"继续提升"）。
  *
@@ -59,8 +55,6 @@ export const COMPREHENSIVE_MET_RATIO = 0.95
  */
 export const DIM_MET_FLOORS = { artifact: 0.95, panel: 0.95, weapon: 0.9, talent: 1 } as const
 
-/** 角色等级维度：隐藏维，权重 5%（从圣遗物 / 面板里扣） */
-export const LEVEL_WEIGHT = 0.05
 
 /**
  * 圣遗物：套装占 30%，词条评分占 70%
@@ -83,7 +77,7 @@ export const WEAPON_CHOICE_PART = 0.7
 
 export const DEFAULT_PANEL_TIERS = { big: 0.9, normal: 0.6, small: 0.3 }
 
-/** 九档阈值（2026-11-02 用户定，写死；配置项 `gradeRankThresholds` 已废弃） */
+/** 九档阈值（2026-11-02 用户定，写死） */
 export const DEFAULT_RANK_THRESHOLDS: Array<[string, number]> = [
   ['MAX', 100], ['ACE', 90], ['SSS', 80], ['SS', 70], ['S', 60], ['A', 50], ['B', 40], ['C', 30], ['D', 20]
 ]
@@ -1773,28 +1767,4 @@ export function buildSuggestionRows (targets: GuideTargets, build: BuildSnapshot
     else add('all-met', '各维度均已达标', [])
   }
   return out.slice(0, 4)
-}
-
-/** 兼容入口：只要文本（旧模板 / 文本回退用） */
-export function buildSuggestions (targets: GuideTargets, build: BuildSnapshot, dims: GradeDim[], compDim: GradeDim): string[] {
-  return buildSuggestionRows(targets, build, dims, compDim).map(s => s.text)
-}
-
-/** 把配置里的 `panel:30,weapon:20` 这类紧凑写法解析成对象（非法项忽略） */export function parseSpec (spec: unknown, keys: string[]): Record<string, number> {
-  const out: Record<string, number> = {}
-  for (const part of String(spec || '').split(/[,，;；\s]+/)) {
-    const [k, v] = part.split(/[:：=]/)
-    const key = String(k || '').trim()
-    const value = Number(String(v || '').trim())
-    if (!key || !Number.isFinite(value) || !keys.includes(key)) continue
-    out[key] = value
-  }
-  return out
-}
-
-/** 解析九档阈值写法 `MAX:100,ACE:88,…`（失败则回落默认） */
-export function parseRankThresholds (spec: unknown): Array<[string, number]> {
-  const parsed = parseSpec(spec, DEFAULT_RANK_THRESHOLDS.map(([n]) => n))
-  if (!Object.keys(parsed).length) return DEFAULT_RANK_THRESHOLDS
-  return DEFAULT_RANK_THRESHOLDS.map(([name, def]) => [name, Number.isFinite(parsed[name]) ? parsed[name] : def])
 }

@@ -26,9 +26,6 @@ import type { RaidQuery } from './raidQuery.js'
 /** n7 判定的耗时上限（秒）：65s + 最多 5s 浮动 */
 export const N7_SECONDS_LIMIT = 70
 
-/** 站点收录的耗时上限（秒），仅用于页面文案与排序说明 */
-export const RAID_SPEED_CAP = 120
-
 /** 每档默认取前几条（用户 2026-10-15 定：单档最多列 **10** 条） */
 export const DEFAULT_TIER_ROWS = 10
 
@@ -204,9 +201,4 @@ export async function queryRaidTiers (
     refreshed: fresh.refreshed,
     subtitle
   }
-}
-
-/** 首领名（模板兜底用） */
-export function bossNameOf (id: number | undefined): string {
-  return bossById(id)?.name || (id ? `首领#${id}` : '-')
 }

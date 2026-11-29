@@ -59,7 +59,6 @@ fs.mkdirSync(path.join(cacheDir, 'avatar'), { recursive: true })
 
 const load = async (rel) => await import(pathToFileURL(path.join(libDir, ...rel.split('/'))).href)
 const RQ = await load('modules/rankQuery.js')
-const DQ = await load('modules/raidQuery.js')
 const FT = await load('modules/formatText.js')
 const QA = await load('modules/queryArgs.js')
 
@@ -100,15 +99,7 @@ const strip = (r) => {
     mine.filter((m, i) => JSON.stringify(m) !== JSON.stringify(snap.rank[i])).map((m, i) => JSON.stringify(m.q)), [])
 }
 
-// ---------- 2. 危战榜查询 ----------
-{
-  const mine = []
-  for (const q of snap.cases.raid) {
-    mine.push({ q, opt: { downloadAvatars: false }, r: strip(await DQ.queryRaid(q, { downloadAvatars: false, sort: q.sort })) })
-  }
-  push(`危战榜查询（${snap.cases.raid.length} 个查询）与合并前逐字一致`,
-    mine.filter((m, i) => JSON.stringify(m) !== JSON.stringify(snap.raid[i])).map(m => JSON.stringify(m.q)), [])
-}
+/* 2026-11-29：`queryRaid` 随 P1 删除，危战榜查询的逐字比对不再适用；其底层 filter/sort/buildRows 仍由 raid-filter 等套件覆盖 */
 
 // ---------- 3. 文本回退 ----------
 {
@@ -118,7 +109,7 @@ const strip = (r) => {
    */
   const normalizeLegacy = (text) => String(text).split('#DPS榜').join('#DPS')
   const texts = snap.rank.filter(c => c.r.ok).map(c => FT.rankText(c.r, '#DPS'))
-    .concat(snap.raid.filter(c => c.r.ok).map(c => FT.raidText(c.r, '#危战')))
+  /* 2026-11-29：`raidText` 随 #危战 旧列表一并删除（现由 `raidTiersText` 出文本），只比对榜单段 */
   push(`文本回退（${texts.length} 段）与合并前逐字一致（旧标题按 B20 归一）`,
     texts.filter((t, i) => t !== normalizeLegacy(snap.text[i])).map((_, i) => i), [])
 }
@@ -171,7 +162,6 @@ const strip = (r) => {
     a.filter((t, i) => JSON.stringify(stripTier(QA.parseRaidArgs(t))) !== JSON.stringify(stripTier(snap.arg.raid[i]))), [])
   ok('parseRaidArgs 的 tier 缺省为 null 且不影响其它字段',
     QA.parseRaidArgs('胡桃 金≤12').tier === null && QA.parseRaidArgs('胡桃 金≤12').costMax === 12)
-  push('takeRankNo 与合并前一致', a.filter((t, i) => JSON.stringify(QA.takeRankNo(t)) !== JSON.stringify(snap.arg.takeRankNo[i])), [])
 }
 
 // ---------- 6. 夹具自检（防止有人改动夹具却没重生成快照） ----------

@@ -77,18 +77,8 @@ export interface MetaConfig {
   dpsTimeoutMs: number
   /** 榜单是否带头像 */
   dpsAvatarEnabled: boolean
-  /**
-   * 练度评分权重（紧凑写法 `comprehensive:65,weapon:20,talent:15`）
-   *
-   * 只对"攻略里有目标"的维度加权，其余维度不计入分母（见 modules/grade.ts）。
-   * ⚠ 2026-10-15 起面板与圣遗物合并成 `comprehensive`；旧配置里的 `panel` + `artifact` 会**自动相加**
-   *   折进 `comprehensive`（见 `getGradeWeights()`），所以老配置文件不用改。
-   */
-  gradeWeights: string
   /** 面板三档阈值（`big:0.9,normal:0.6,small:0.3`） */
   gradePanelTiers: string
-  /** 总体练度九档阈值（`MAX:100,ACE:88,…`，低于最后一项记 D） */
-  gradeRankThresholds: string
   /**
    * 评分规则（2026-10-27：直接用 miao 面板当前激活的评分规则）
    *
@@ -111,12 +101,9 @@ export const defaultConfig: MetaConfig = {
   dpsPageSize: 10,
   dpsTimeoutMs: 30000,
   dpsAvatarEnabled: true,
-  gradeWeights: 'comprehensive:65,weapon:20,talent:15',
   gradePanelTiers: 'big:0.9,normal:0.6,small:0.3',
   gradeRule: 'auto',
   gradeRuleOverrides: '',
-  /** 2026-11-02 用户定：九档阈值写死，本项已废弃（保留字段只为旧配置可读，不再生效） */
-  gradeRankThresholds: 'MAX:100,ACE:90,SSS:80,SS:70,S:60,A:50,B:40,C:30,D:20'
 }
 
 /** 运行时配置文件路径（`META_CONFIG_FILE` 优先） */
@@ -277,29 +264,6 @@ export function getPluginConfig (): MetaConfig {
 
 /* ---------- 练度评分（v3 P2） ---------- */
 
-/**
- * 评分权重
- *
- * 2026-10-15 用户定：**面板与圣遗物合并为 `comprehensive`（综合）**，以圣遗物有效词条为主、
- * 面板不设严格限制 → 默认「综合 65 / 武器 20 / 天赋 15」（综合 = 旧面板 30 + 旧圣遗物 35）。
- *
- * 向后兼容：旧配置里的 `panel` 与 `artifact` 会**相加折进** `comprehensive`；
- * 若显式写了 `comprehensive`，则以它为准（旧两键忽略）。非法项忽略、缺失项用默认值。
- */
-export function getGradeWeights (): Record<string, number> {
-  const parsed = parseSpecSafe(loadConfig().gradeWeights)
-  const legacySum = [parsed.panel, parsed.artifact]
-    .map(v => Number(v))
-    .filter(v => Number.isFinite(v))
-    .reduce((s, v) => s + v, 0)
-  const comprehensive = Number(parsed.comprehensive)
-  return {
-    comprehensive: Number.isFinite(comprehensive) && comprehensive > 0 ? comprehensive : (legacySum > 0 ? legacySum : 65),
-    weapon: Number.isFinite(Number(parsed.weapon)) ? Number(parsed.weapon) : 20,
-    talent: Number.isFinite(Number(parsed.talent)) ? Number(parsed.talent) : 15
-  }
-}
-
 /** 面板三档阈值（大毕业 / 毕业 / 小毕业） */
 export function getGradePanelTiers (): { big: number, normal: number, small: number } {
   const parsed = parseSpecSafe(loadConfig().gradePanelTiers)
@@ -308,11 +272,6 @@ export function getGradePanelTiers (): { big: number, normal: number, small: num
     return Number.isFinite(v) && v > 0 && v <= 1 ? v : def
   }
   return { big: pick('big', 0.9), normal: pick('normal', 0.6), small: pick('small', 0.3) }
-}
-
-/** 总体练度九档阈值（写法 `MAX:100,ACE:88,…`；解析失败回落默认） */
-export function getGradeRankThresholds (): Array<[string, number]> {
-  return parseRankThresholdsSafe(loadConfig().gradeRankThresholds)
 }
 
 /* ---------- 评分规则（2026-10-27：直接用 miao 面板激活的评分规则） ---------- */
@@ -346,18 +305,4 @@ function parseSpecSafe (spec: unknown): Record<string, number> {
     out[key] = value
   }
   return out
-}
-
-/** 九档顺序与兜底值（2026-11-02 写死）；MAX 一档固定 100（配置写别的值也按 100 处理） */
-const RANK_ORDER: Array<[string, number]> = [
-  ['MAX', 100], ['ACE', 90], ['SSS', 80], ['SS', 70], ['S', 60], ['A', 50], ['B', 40], ['C', 30], ['D', 20]
-]
-
-function parseRankThresholdsSafe (spec: unknown): Array<[string, number]> {
-  const parsed = parseSpecSafe(spec)
-  if (!Object.keys(parsed).length) return RANK_ORDER
-  return RANK_ORDER.map(([name, def]) => {
-    if (name === 'MAX') return [name, 100]
-    return [name, Number.isFinite(parsed[name]) ? parsed[name] : def]
-  })
 }

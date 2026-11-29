@@ -37,9 +37,7 @@ const TEMPLATE_VARS: Record<ScalarConfigKey, string> = {
   dpsCacheTtlMinutes: 'meta_dpsCacheTtlMinutes',
   dpsPageSize: 'meta_dpsPageSize',
   dpsAvatarEnabled: 'meta_dpsAvatarEnabled',
-  gradeWeights: 'meta_gradeWeights',
   gradePanelTiers: 'meta_gradePanelTiers',
-  gradeRankThresholds: 'meta_gradeRankThresholds',
   gradeRule: 'meta_gradeRule',
   gradeRuleOverrides: 'meta_gradeRuleOverrides'
 }
@@ -48,12 +46,11 @@ const TEMPLATE_VARS: Record<ScalarConfigKey, string> = {
  * 已从锅巴面板移除的配置键（2026-11-02）
  *
  * 这些项对应的能力已被写死口径或命令废弃取代：
- *   - `gradeWeights` / `gradeRule` / `gradeRuleOverrides`：练度权重与规则改为按预设写死；
- *   - `gradeRankThresholds`：九档阈值写死。
+ *   - `gradeRule` / `gradeRuleOverrides`：练度规则改为跟随 miao 面板与预设写死。
  * 键仍保留在 `MetaConfig` 与 `defSet` 模板中，旧配置可读；表单不再展示，保存时按默认值写回。
  */
 export const HIDDEN_CONFIG_FIELDS: ScalarConfigKey[] = [
-  'gradeWeights', 'gradeRankThresholds', 'gradeRule', 'gradeRuleOverrides'
+  'gradeRule', 'gradeRuleOverrides'
 ]
 
 /**

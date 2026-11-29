@@ -42,7 +42,7 @@ fs.writeFileSync(process.env.META_CONFIG_FILE, [
 ].join('\n') + '\n', 'utf8')
 
 const C = await import(pathToFileURL(path.join(libDir, 'components', 'constants.js')).href)
-const { queryRaidTiers, N7_SECONDS_LIMIT, RAID_SPEED_CAP, DEFAULT_TIER_ROWS } = await import(pathToFileURL(path.join(libDir, 'modules', 'raidTiersQuery.js')).href)
+const { queryRaidTiers, N7_SECONDS_LIMIT, DEFAULT_TIER_ROWS } = await import(pathToFileURL(path.join(libDir, 'modules', 'raidTiersQuery.js')).href)
 const { resetStore } = await import(pathToFileURL(path.join(libDir, 'model', 'TeamStore.js')).href)
 const { resolveBossName, resetBossAlias, bossAliasFile } = await import(pathToFileURL(path.join(libDir, 'modules', 'bossAlias.js')).href)
 
@@ -79,7 +79,7 @@ const { resolveBossName, resetBossAlias, bossAliasFile } = await import(pathToFi
     ok('n7 收录 69s 与 70s（各档计数正确）', n7.count === 2 && n7.rows.map(x => x.speed).sort().join(',') === '69,70')
     ok('n7 按金数优先（s69 是 4 金、s70 是 8 金 → 69s 在前）', n7.rows[0].speed === 69 && n7.rows[1].speed === 70)
     ok('n6 收录 71s 与 120s', n6.count === 2)
-    ok('n6 按金数优先（s120 是 0 金、s71 是 12 金 → 120s 在前）', n6.rows[0].speed === RAID_SPEED_CAP && n6.rows[1].speed === 71)
+    ok('n6 按金数优先（s120 是 0 金、s71 是 12 金 → 120s 在前）', n6.rows[0].speed === 120 && n6.rows[1].speed === 71)
     ok('两档计数之和 = 命中总数', n7.count + n6.count === r.total)
     ok('副标题写明两档条数', /n7 2 \/ n6 2/.test(r.subtitle))
     ok('行的 rank 在档内从 1 连续', n7.rows.every((x, i) => x.rank === i + 1) && n6.rows.every((x, i) => x.rank === i + 1))

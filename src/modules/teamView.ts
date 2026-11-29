@@ -44,14 +44,6 @@ export function localFaceUrl (name: string): string {
   }
 }
 
-/** 金数视图 */
-export interface CostView {
-  cost: number
-  limitcost: number
-  normalcost: number
-  costText: string
-}
-
 /**
  * 成员列表 → 视图数组
  */
@@ -70,18 +62,6 @@ export function memberViews (members: TeamMember[] | undefined): MemberView[] {
       rarity: record?.rarity || 4
     }
   })
-}
-
-/**
- * 金数三元组视图（站点口径：`cost = limitcost + normalcost`，实测全量成立）
- */
-export function costView (team: { cost: number, limitcost: number, normalcost: number }): CostView {
-  return {
-    cost: team.cost,
-    limitcost: team.limitcost,
-    normalcost: team.normalcost,
-    costText: `${team.cost}金`
-  }
 }
 
 /**
@@ -109,3 +89,4 @@ export function tagViews (team: { tags?: string[], confirm?: boolean }): string[
   if (team.confirm === false) tags.unshift('未审核')
   return tags
 }
+

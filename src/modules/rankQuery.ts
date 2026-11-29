@@ -123,15 +123,6 @@ export interface TagResolution {
   notice: string
 }
 
-/** 数据集里真实出现过的标签词（子串匹配）；**字典不可用时返回空数组**（不可核实 ≠ 全部可用） */
-export function knownTagTokens (teams: TeamRecord[] | undefined, tag: string): string[] {
-  const tokens = String(tag || '').split(/\s+/).filter(Boolean)
-  if (!tokens.length) return []
-  const all = (teams || []).flatMap(t => (t.tags || []).map(x => String(x).toLowerCase()))
-  if (!all.length) return []
-  return tokens.filter(t => all.some(o => o.includes(t.toLowerCase())))
-}
-
 /**
  * 解析标签条件（严进口径）
  *

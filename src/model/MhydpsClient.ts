@@ -228,10 +228,4 @@ export async function downloadTo (url: string, destPath: string, opts: HttpGetOp
   return res.buffer.length
 }
 
-/** 清空 agent 缓存（配置里的代理改过之后调用；测试用） */
-export function resetAgentCache (): void {
-  agentCache.clear()
-  HttpsProxyAgent = null
-}
-
 export { SITE_USER_AGENT }

@@ -67,24 +67,6 @@ export interface RaidQuery extends RaidFilters {
   boss?: string
 }
 
-/** 危战榜页查询结果 */
-export interface RaidResult {
-  ok: true
-  total: number
-  page: number
-  totalPages: number
-  pageSize: number
-  rows: ViewRow[]
-  avatarIds: string[]
-  versions: string[]
-  subtitle: string
-  stale: boolean
-  fetchedAt: number
-  refreshed: boolean
-  refreshError: string
-  scope: { teams2: number }
-}
-
 /** 单条危战记录查询结果 */
 export interface RaidEntry {
   ok: true
@@ -145,75 +127,6 @@ function describe (q: RaidQuery, ctx: { character: CharacterRecord | null, bossR
   if (Number.isFinite(q.costMax)) parts.push(`≤${q.costMax}金`)
   parts.push(`按${SORT_TEXT[String(q.sort || 'speedDesc')] || '耗时降序（同耗时金数升序）'}`)
   return parts.join(' · ')
-}
-
-/**
- * 查询危战榜
- */
-export async function queryRaid (q: RaidQuery = {}, opts: QueryOptions = {}): Promise<RaidResult | QueryFailure> {
-  const character = q.char ? findCharacter(q.char) : null
-  if (q.char && !character) {
-    return {
-      ok: false,
-      error: `没有找到角色「${q.char}」`,
-      suggestions: searchCharacters(q.char, 6).map(c => c.name)
-    }
-  }
-
-  const bossRecord = q.boss ? findBoss(resolveBossName(q.boss)) : null
-  if (q.boss && !bossRecord) {
-    return {
-      ok: false,
-      error: `没有找到首领「${q.boss}」`,
-      suggestions: versions().slice(0, 3).flatMap(v => bossesOfVer(v).map(b => b.name)).slice(0, 6)
-    }
-  }
-
-  if (q.ver && !versions().includes(q.ver)) {
-    return {
-      ok: false,
-      error: `没有版本「${q.ver}」的危战记录`,
-      suggestions: versions().slice(0, 6)
-    }
-  }
-
-  const fresh = await ensureFresh(opts)
-  const { teams2 } = getSnapshot()
-
-  const filtered = filterRaids(teams2, { ...q, character, bossRecord })
-  const sort = opts.sort || q.sort || 'costAsc'
-  const sorted = sortRaids(filtered, sort)
-
-  const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(opts.pageSize || getPageSize())))
-  const total = sorted.length
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
-  const page = Math.min(Math.max(1, Number(q.page) || 1), totalPages)
-  const start = (page - 1) * pageSize
-  const slice = sorted.slice(start, start + pageSize)
-
-  // 先补立绘再组装视图（同 rankQuery）
-  const avatarIds = avatarIdsOf(slice)
-  if (opts.downloadAvatars !== false && getPluginConfig()?.dpsAvatarEnabled !== false && avatarIds.length) {
-    await ensureAvatars(avatarIds, opts).catch(() => {})
-  }
-
-  const info = cacheInfo()
-  return {
-    ok: true,
-    total,
-    page,
-    totalPages,
-    pageSize,
-    rows: buildRows(slice, start + 1),
-    avatarIds,
-    versions: versions(),
-    subtitle: describe({ ...q, sort }, { character, bossRecord }),
-    stale: info.stale,
-    fetchedAt: info.fetchedAt,
-    refreshed: fresh.refreshed,
-    refreshError: fresh.ok ? '' : String(fresh.error || ''),
-    scope: { teams2: teams2.length }
-  }
 }
 
 /**

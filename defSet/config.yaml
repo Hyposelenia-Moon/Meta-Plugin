@@ -52,12 +52,7 @@ dpsAvatarEnabled: ${meta_dpsAvatarEnabled}
 # 维度达标线：圣遗物95% / 面板95% / 武器90% / 天赋100%
 # 九档：MAX100 · ACE90 · SSS80 · SS70 · S60 · A50 · B40 · C30 · D20（MAX 仅满分）
 # 圣遗物 = 套装30% + 评分70%（200分30%，240分65%达标，250分70%封顶）
-# ⚠ 下面三个键已废弃：保留仅为旧配置可读，锅巴面板不再展示，写什么都不生效
-gradeWeights: "${meta_gradeWeights}"
-
-# 总体练度九档阈值（已废弃，写死为 MAX:100,ACE:90,SSS:80,SS:70,S:60,A:50,B:40,C:30,D:20）
-gradeRankThresholds: "${meta_gradeRankThresholds}"
-
+# ⚠ 下面两个键已废弃：保留仅为旧配置可读，锅巴面板不再展示，写什么都不生效
 # 旧评分规则 / 逐角色覆盖（已废弃；新版按攻略预设与 miao 规则名称匹配）
 gradeRule: "${meta_gradeRule}"
 gradeRuleOverrides: "${meta_gradeRuleOverrides}"

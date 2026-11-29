@@ -76,10 +76,8 @@ const submitted = {
   dpsCacheTtlMinutes: 15,
   dpsPageSize: 20,
   dpsAvatarEnabled: false,
-  // v3 P2 新增三项（评分权重与档位阈值；同为"可存可读"的普通字段）
-  gradeWeights: 'panel:40,weapon:10,artifact:30,talent:20',
+  // 2026-11-29：评分权重与九档阈值改为写死，两个旧键已从 MetaConfig / defSet 移除
   gradePanelTiers: 'big:0.95,normal:0.5,small:0.2',
-  gradeRankThresholds: 'MAX:90,ACE:80,SSS:70,SS:60,S:50,A:40,B:30,C:20',
   // 2026-10-27：评分规则改为跟随 miao 面板（只留全局强制与逐角色覆盖）
   gradeRule: 'dps',
   gradeRuleOverrides: '胡桃:dps,钟离:support',

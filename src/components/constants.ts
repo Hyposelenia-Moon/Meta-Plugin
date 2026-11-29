@@ -120,7 +120,6 @@ export function isCodexCommand (msg: string): boolean {
 
 export const SITE_NAME = '原神DPS数据库'
 export const SITE_ORIGIN = 'https://www.mhydps.cn'
-export const SITE_HOST = 'www.mhydps.cn'
 
 /** 站点接口路径（站点前端 bundle 实际调用的接口，非公开文档） */
 export const API_PATH = {
@@ -276,47 +275,6 @@ export const STAT_KEY_CN: Record<string, string> = {
   hydro: '水元素伤害加成',
   pyro: '火元素伤害加成',
   cryo: '冰元素伤害加成'
-}
-
-/**
- * 属性是否为百分比
- *
- * 与站点前端同规则：名字含 `PERCENT` / `CRITICAL` / `ADD_HURT` / `CHARGE_EFFICIENCY` / `HEAL_ADD`
- */
-export function isPercentProp (prop: unknown): boolean {
-  const name = String(prop ?? '')
-  return name.includes('PERCENT') || name.includes('CRITICAL') ||
-    name.includes('ADD_HURT') || name.includes('CHARGE_EFFICIENCY') || name.includes('HEAL_ADD')
-}
-
-/** 圣遗物部位（Enka `flat.equipType`）→ 中文 */
-export const EQUIP_SLOT_CN: Record<string, string> = {
-  EQUIP_BRACER: '生之花',
-  EQUIP_NECKLACE: '死之羽',
-  EQUIP_SHOES: '时之沙',
-  EQUIP_RING: '空之杯',
-  EQUIP_DRESS: '理之冠'
-}
-
-/** 圣遗物部位的固定展示顺序 */
-export const EQUIP_SLOT_ORDER = ['EQUIP_BRACER', 'EQUIP_NECKLACE', 'EQUIP_SHOES', 'EQUIP_RING', 'EQUIP_DRESS'] as const
-
-/** 角色面板要展示的属性（`fightPropMap` 的键 → 标签；`20/22/23` 是 0~1 的小数） */
-export const PANEL_PROPS: ReadonlyArray<{ key: string, label: string, percent: boolean }> = [
-  { key: '2000', label: '生命值', percent: false },
-  { key: '2001', label: '攻击力', percent: false },
-  { key: '2002', label: '防御力', percent: false },
-  { key: '28', label: '元素精通', percent: false },
-  { key: '20', label: '暴击率', percent: true },
-  { key: '22', label: '暴击伤害', percent: true },
-  { key: '23', label: '元素充能效率', percent: true }
-]
-
-/** 天赋位次（Enka `skillLevelMap` 键的末位）→ 中文 */
-export const TALENT_POSITION_CN: Record<string, string> = {
-  1: '普攻',
-  2: '战技',
-  3: '爆发'
 }
 
 /* ---------- 命令正则表（2026-10-15 用户决定重构：合并成单一表） ---------- */

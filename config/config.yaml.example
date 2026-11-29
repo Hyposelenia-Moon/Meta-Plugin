@@ -42,14 +42,8 @@ dpsPageSize: 10
 # 是否缓存并渲染角色立绘
 dpsAvatarEnabled: true
 
-# 练度评分权重（已废弃：2026-11-02 起权重写死 —— 输出 圣遗物45/武器25/天赋25/等级5，辅助 面板45/武器25/天赋25/等级5）
-gradeWeights: "comprehensive:65,weapon:20,talent:15"
-
 # 面板三档阈值（唯一仍可调的练度项）：大毕业 / 毕业 / 小毕业（按面板目标平均达成度）
 gradePanelTiers: "big:0.9,normal:0.6,small:0.3"
-
-# 总体练度九档阈值（2026-11-02 起写死，本项已废弃、不再生效，保留只为旧配置可读）
-gradeRankThresholds: "MAX:100,ACE:90,SSS:80,SS:70,S:60,A:50,B:40,C:30,D:20"
 
 # 旧评分规则（已废弃：新版按攻略预设与 miao 规则名称匹配，不再读本项）
 gradeRule: "auto"

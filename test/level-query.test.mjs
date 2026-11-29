@@ -44,38 +44,20 @@ const CFG = await import(pathToFileURL(path.join(libDir, 'components', 'config.j
 {
   fs.writeFileSync(process.env.META_CONFIG_FILE, [
     'networkEnabled: false',
-    'gradeWeights: "panel:40,weapon:10,artifact:30,talent:20"',
-    'gradePanelTiers: "big:0.95,normal:0.5,small:0.2"',
-    'gradeRankThresholds: "MAX:90,ACE:80,SSS:70,SS:60,S:50,A:40,B:30,C:20"'
+    'gradePanelTiers: "big:0.95,normal:0.5,small:0.2"'
   ].join('\n') + '\n', 'utf8')
 
-  const w = CFG.getGradeWeights()
-  // 2026-10-15：面板与圣遗物合并为 comprehensive；**旧配置自动相加兼容**（40 + 30 = 70）
-  ok('旧写法（panel+artifact）自动折进 comprehensive', w.comprehensive === 70 && w.weapon === 10 && w.talent === 20, JSON.stringify(w))
-  ok('权重三项齐全（综合 / 武器 / 天赋）', ['comprehensive', 'weapon', 'talent'].every(k => Number.isFinite(w[k])))
-  fs.writeFileSync(process.env.META_CONFIG_FILE, 'gradeWeights: "comprehensive:80,weapon:10,talent:10"\n', 'utf8')
-  const wNew = CFG.getGradeWeights()
-  ok('新写法直接生效', wNew.comprehensive === 80 && wNew.weapon === 10 && wNew.talent === 10, JSON.stringify(wNew))
-  fs.writeFileSync(process.env.META_CONFIG_FILE, [
-    'networkEnabled: false',
-    'gradeWeights: "panel:40,weapon:10,artifact:30,talent:20"',
-    'gradePanelTiers: "big:0.95,normal:0.5,small:0.2"',
-    'gradeRankThresholds: "MAX:90,ACE:80,SSS:70,SS:60,S:50,A:40,B:30,C:20"'
-  ].join('\n') + '\n', 'utf8')
   const t = CFG.getGradePanelTiers()
   ok('面板档阈值读到了覆盖值', t.big === 0.95 && t.normal === 0.5 && t.small === 0.2, JSON.stringify(t))
-  const ranks = CFG.getGradeRankThresholds()
-  ok('阈值解析函数仍在（配置项已废弃，仅供旧配置可读）；MAX 固定 100',
-    ranks[0][0] === 'MAX' && ranks[0][1] === 100 && ranks.length === 9, JSON.stringify(ranks))
-  ok('默认配置三项齐全', ['gradeWeights', 'gradePanelTiers', 'gradeRankThresholds'].every(k => typeof CFG.defaultConfig[k] === 'string'))
+  // 2026-11-29：评分权重与九档阈值改为写死，两个旧配置键已从 MetaConfig 移除
+  ok('评分权重与九档阈值配置项已移除',
+    !('gradeWeights' in CFG.defaultConfig) && !('gradeRankThresholds' in CFG.defaultConfig))
+  ok('默认配置仍保留面板三档', typeof CFG.defaultConfig.gradePanelTiers === 'string')
 
   // 非法配置回落
-  fs.writeFileSync(process.env.META_CONFIG_FILE, 'gradeWeights: "???",\ngradePanelTiers: "big:9",\ngradeRankThresholds: "???"\n', 'utf8')
-  const wBad = CFG.getGradeWeights()
-  ok('非法权重回落默认', wBad.comprehensive === 65 && wBad.weapon === 20 && wBad.talent === 15, JSON.stringify(wBad))
+  fs.writeFileSync(process.env.META_CONFIG_FILE, 'gradePanelTiers: "big:9"\n', 'utf8')
   const t2 = CFG.getGradePanelTiers()
   ok('越界面板阈值回落默认', t2.big === 0.9, JSON.stringify(t2))
-  ok('非法九档阈值回落默认（MAX 必须 100）', CFG.getGradeRankThresholds()[0][1] === 100)
 }
 
 // ---------- 3. miao 薄桥：无 miao 时必须可读失败 ----------

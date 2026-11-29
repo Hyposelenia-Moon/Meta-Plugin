@@ -71,10 +71,6 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   r = QA.parseRaidArgs('玛薇卡 版本:7.1')
   ok('键值与位置混用', r.char === '玛薇卡' && r.ver === '7.1')
 
-
-  const t = QA.takeRankNo('3 胡桃 绿玩')
-  ok('takeRankNo 摘出名次并保留其余', t.rankNo === 3 && t.rest === '胡桃 绿玩')
-  ok('takeRankNo 无数字时名次为 0', QA.takeRankNo('胡桃').rankNo === 0)
 }
 
 // ---------- 2. DPS筛选与排序（照抄 rank-filter.test.mjs） ----------
@@ -241,35 +237,6 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   ok('缓存过期会提示', FT.rankText({ ...rankResult, stale: true }).includes('缓存已过期'))
   ok('空结果有兜底文案', FT.rankText({ ...rankResult, rows: [], total: 0 }).includes('没有符合条件的记录'))
 
-  const oneRaid = TS.normalizeTeams2([{
-    id: 'r',
-    speed: 24,
-    ver: '7.1',
-    boss: 711,
-    cost: 0,
-    limitcost: 0,
-    normalcost: 0,
-    clean: true,
-    lvl: false,
-    confirm: true,
-    video_url: '',
-    members: [{ charId: '旅行者', constellation: 0 }]
-  }])
-  const raidResult = {
-    ok: true,
-    total: 1,
-    page: 1,
-    totalPages: 1,
-    rows: DQ.buildRows(oneRaid, 1),
-    subtitle: '版本 7.1 · 按金数升序',
-    fetchedAt: Date.now(),
-    stale: false
-  }
-  const rd = FT.raidText(raidResult)
-  ok('危战文本含耗时与版本首领', rd.includes('24s') && rd.includes('7.1') && rd.includes('矮灵雕刻师'))
-  ok('危战文本含绿玩标签', rd.includes('绿玩'))
-  ok('危战文本含标题', rd.includes('#危战'))
-
   const entry = FT.entryText({ row: rankResult.rows[0], rank: 3, total: 9, fetchedAt: Date.now() }, 'rank')
   ok('单条文本含名次与总数', entry.includes('第 3 名') && entry.includes('共 9 条'))
   ok('单条文本含阵容与视频', entry.includes('阵容：') && hasHost(entry, 'www.bilibili.com'))
@@ -287,10 +254,7 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   ok('离线（无缓存）仍返回结构完整的结果', empty.ok === true && empty.total === 0 && empty.page === 1)
   ok('副标题写明筛选条件', empty.ok === true && empty.subtitle.includes('胡桃'))
 
-  const badRaid = await DQ.queryRaid({ boss: '不存在的首领' })
-  ok('首领没找到 → ok:false', badRaid.ok === false)
-  const badVer = await DQ.queryRaid({ ver: '1.0' })
-  ok('版本不存在 → ok:false + 版本候选', badVer.ok === false && Array.isArray(badVer.suggestions))
+  // 2026-11-29：`queryRaid`（#危战 旧列表入口）随 P1 删除，对应断言一并移除
 
   const r1 = await RQ.findRankEntry({}, 0)
   ok('名次非正整数 → 报错文案给后缀式示例', r1.ok === false && r1.error.includes('视频1'))

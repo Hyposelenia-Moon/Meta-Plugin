@@ -16,32 +16,12 @@ const cfgDir = tempDataDir('video-lookup-config')
 process.env.META_DATA_DIR = dataDir
 process.env.META_CONFIG_FILE = path.join(cfgDir, 'config.yaml')
 
-const { takeRankNo } = await import(mod('modules/queryArgs.js'))
 const { entryText } = await import(mod('modules/formatText.js'))
 const { normalizeTeams, normalizeTeams2 } = await import(mod('model/TeamStore.js'))
 const { buildRows } = await import(mod('modules/rankQuery.js'))
 const { buildRows: buildRaidRows } = await import(mod('modules/raidQuery.js'))
 
 const { check, finish } = checker()
-
-// ---- 名次解析 ----
-let parsed = takeRankNo('3')
-check('纯名次', parsed.rankNo === 3 && parsed.rest === '')
-
-parsed = takeRankNo('3 胡桃')
-check('名次 + 角色', parsed.rankNo === 3 && parsed.rest === '胡桃')
-
-parsed = takeRankNo('胡桃 3')
-check('角色在前也能认出名次', parsed.rankNo === 3 && parsed.rest === '胡桃')
-
-parsed = takeRankNo('3 金≤12 绿玩')
-check('名次 + 多个筛选', parsed.rankNo === 3 && parsed.rest === '金≤12 绿玩')
-
-parsed = takeRankNo('胡桃')
-check('没有数字时 rankNo=0（调用方提示用法）', parsed.rankNo === 0 && parsed.rest === '胡桃')
-
-parsed = takeRankNo('')
-check('空参数安全', parsed.rankNo === 0 && parsed.rest === '')
 
 // ---- 单条记录文本（榜单） ----
 const teams = normalizeTeams(loadFixture('teams.sample.json'))

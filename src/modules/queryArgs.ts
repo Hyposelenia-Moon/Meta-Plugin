@@ -259,25 +259,6 @@ export function parseRaidArgs (text: unknown): RaidArgs {
 }
 
 /**
- * 从参数里摘出名次（第一个纯数字 token），其余原样留给 `parseRankArgs` / `parseRaidArgs`
- *
- * 用在视频查询（`#视频 3 胡桃`）：名次与榜单图编号同口径，
- * 其余筛选词与榜单命令完全一致，故这里只负责把数字拆出来。
- */
-export function takeRankNo (text: unknown): { rankNo: number, rest: string } {
-  let rankNo = 0
-  const rest: string[] = []
-  for (const token of String(text || '').split(/[\s,，]+/).filter(Boolean)) {
-    if (!rankNo && /^\d+$/.test(token)) {
-      rankNo = Number(token)
-      continue
-    }
-    rest.push(token)
-  }
-  return { rankNo, rest: rest.join(' ') }
-}
-
-/**
  * 摘出**后缀式**视频名次（用户 2026-10-15 定）
  *
  * 写法：`#危战 矮灵 n7 视频3`、`#dps 刻晴 48金视频1` —— `视频N` 可以独立成词，

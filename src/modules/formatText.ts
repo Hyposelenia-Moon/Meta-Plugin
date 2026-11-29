@@ -6,7 +6,7 @@
  *
  * ⚠ 文案与合并前**逐字一致**（`test/dps-query.test.mjs` 会钉住关键行）。
  */
-import { DPS_COPYRIGHT, SITE_NAME, formatTime } from '../components/constants.js'
+import { SITE_NAME, formatTime } from '../components/constants.js'
 import type { MemberView } from './teamView.js'
 
 /** 榜单记录的一行视图（`rankQuery.buildRows` / `raidQuery.buildRows` 的产物） */
@@ -135,24 +135,3 @@ export function rankText (result: ViewResult, title = '#DPS'): string {
   lines.push('', footer(result))
   return lines.join('\n')
 }
-
-/** 危战榜文本版 */
-export function raidText (result: ViewResult, title = '#危战'): string {
-  const lines = [
-    `${title}${result.subtitle ? `｜${result.subtitle}` : ''}`,
-    `共 ${result.total} 条 · 第 ${result.page}/${result.totalPages} 页`,
-    ''
-  ]
-  for (const row of result.rows) {
-    lines.push(`#${row.rank}　${row.speedText}　${row.cost}金（限${row.limitcost}/常${row.normalcost}）　${row.ver}｜${row.bossName}`)
-    lines.push(`　　${charLine(row.chars)}${badgeLine(row)}`)
-    if (row.video) lines.push(`　　${row.video}`)
-  }
-  if (!result.rows.length) lines.push('没有符合条件的记录')
-  lines.push('', footer(result))
-  return lines.join('\n')
-}
-
-/** 版权行（状态页/帮助页文本回退用） */
-export const copyrightLine = DPS_COPYRIGHT
-

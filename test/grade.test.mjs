@@ -280,10 +280,6 @@ ok('建议不超过 4 条', rBad.suggestions.length <= 4)
   ok('阈值把 MAX 写成 95 时，97.2 仍判 ACE（不足 100 不给 MAX）',
     G.rankOf(97.2, [['MAX', 95], ['ACE', 88], ['SSS', 80]]) === 'ACE' &&
     G.rankOf(100, [['MAX', 95], ['ACE', 88], ['SSS', 80]]) === 'MAX')
-  ok('parseSpec 解析权重写法', JSON.stringify(G.parseSpec('comprehensive:65,weapon:20,talent:15', ['comprehensive', 'weapon', 'talent'])) ===
-    JSON.stringify({ comprehensive: 65, weapon: 20, talent: 15 }))
-  ok('parseSpec 忽略非法项', Object.keys(G.parseSpec('comprehensive:abc,unknown:5', ['comprehensive'])).length === 0)
-  ok('parseRankThresholds 失败回落默认', G.parseRankThresholds('乱写').length === G.DEFAULT_RANK_THRESHOLDS.length)
   ok('miao 档位映射覆盖 MAX…D', ['MAX', 'ACE', 'SSS', 'SS', 'S', 'A', 'B', 'C', 'D'].every(k => Number.isFinite(G.MIAO_MARK_SCORE[k])))
 }
 
