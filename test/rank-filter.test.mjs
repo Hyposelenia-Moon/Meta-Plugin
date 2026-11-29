@@ -3,7 +3,7 @@
  *
  * 用离线样例（test/fixtures/teams.sample.json）跑纯函数，不发网络请求。
  */
-import { checker, installFrameworkStubs, loadFixture, mod, requireDeps } from './_helper.mjs'
+import { checker, hasHost, installFrameworkStubs, loadFixture, mod, requireDeps } from './_helper.mjs'
 
 installFrameworkStubs()
 requireDeps('yaml')
@@ -89,7 +89,7 @@ check('绿玩/满级走独立字段', (() => {
   const row = buildRows([teams.find(t => t.id === 't-002')])[0]
   return row.clean === true && row.lvl === true
 })())
-check('视频链接透传', rows[0].video.includes('bilibili.com'))
+check('视频链接透传', hasHost(rows[0].video, 'www.bilibili.com'))
 
 // 2026-10-30 现场：`#dps 薇斯纳4金 视频1` 的角色与金数贴连，筛选不能退化成总榜
 {

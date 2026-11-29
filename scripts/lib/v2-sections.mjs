@@ -27,6 +27,7 @@ import {
   normalizeGuideSections,
   resolveSetItems
 } from './guide-display.mjs'
+import { stripTags } from './html-text.mjs'
 
 /* ============================================================
  *  纯文本 / HTML 小工具（与 Atlas 同名同义，保持输出形状一致）
@@ -113,9 +114,14 @@ function decodeEntities (text) {
   })
 }
 
-/** 剥除全部标签并解码实体（标题 / 标签 / 空值判定用） */
+/** 剥除全部标签并解码实体（标题 / 标签 / 空值判定用）
+ *
+ * 去标签用 `stripTags`（逐字符扫描，不用正则）：单条正则做不完
+ * （`<<script>>` 之类会漏下 `<script`，CodeQL 的 js/incomplete-multi-character-sanitization
+ * 正是报这个），而纯文本里本就不该出现裸 `<`（合法字符都以 `&lt;` 形式出现）。
+ */
 function plainText (html) {
-  return decodeEntities(String(html || '').replace(/<[^>]*>/g, '')).trim()
+  return decodeEntities(stripTags(html)).trim()
 }
 
 /** 纯文本是否为空（含 `___` 占位、只有标签没有值等情况） */

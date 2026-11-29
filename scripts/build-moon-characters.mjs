@@ -12,6 +12,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stripTags } from './lib/html-text.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const MIAO_ROOT = process.argv[2] ?? process.env.MIAO_ROOT ?? 'D:/Program Files/Yunzai/Yunzai/plugins/miao-plugin/resources/meta-gs'
@@ -20,10 +21,9 @@ const OUT_PATH = path.join(ROOT, 'data/team-sim/moon-characters.json')
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''))
 
-/** 去掉 miao 文本里的 html 标签，压平空白 */
+/** 去掉 miao 文本里的 html 标签与残留的 `<`，压平空白 */
 function plain (text) {
-  return text
-    .replace(/<[^>]+>/g, '')
+  return stripTags(text)
     .replace(/&nbsp;/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

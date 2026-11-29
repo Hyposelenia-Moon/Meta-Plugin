@@ -118,9 +118,11 @@ for (const [name, fg, bg, size, bold] of specs) {
 const SURFACES = [
   ['common/components.css', '.empty-hint', /var\(--card\)/]
 ]
+/** 选择器转正则：只转义 `.` 是不够的（`#`/`>`/`+`/`~`/`[` 等都会改变语义） */
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 for (const [file, selector, want] of SURFACES) {
   const text = fs.readFileSync(path.join(pluginRoot, 'resources', file), 'utf8')
-  const rule = text.match(new RegExp(`${selector.replace(/\./g, '\\.')}\\s*\\{([^}]*)\\}`))
+  const rule = text.match(new RegExp(`${escapeRe(selector)}\\s*\\{([^}]*)\\}`))
   check(`${file} ${selector} 自带足够暗的垫底`, Boolean(rule) && want.test(rule[1]), rule ? rule[1].trim().slice(0, 60) : '未找到规则')
 }
 

@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, ensureTmp, libDir, pluginRoot } from './_helper.mjs'
+import { createChecks, ensureTmp, hasHost, libDir, pluginRoot } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('查询层等价（阶段 4.4）')
 
@@ -156,7 +156,7 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
     const row = RQ.buildRows([teams.find(t => t.id === 't-002')])[0]
     ok('绿玩/满级走独立字段', row.clean === true && row.lvl === true)
   }
-  ok('视频链接透传', rows[0].video.includes('bilibili.com'))
+  ok('视频链接透传', hasHost(rows[0].video, 'www.bilibili.com'))
 }
 
 // ---------- 3. 危战榜筛选与排序（照抄 raid-filter.test.mjs） ----------
@@ -236,7 +236,7 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   ok('榜单文本含名次', rk.includes('#11'))
   ok('榜单文本含伤害与金数', rk.includes('323.0 万') && rk.includes('48金') && rk.includes('限46/常2'))
   ok('榜单文本含成员与命座', rk.includes('玛薇卡(C6)'))
-  ok('榜单文本含标签与视频', rk.includes('满级') && rk.includes('宏') && rk.includes('bilibili.com'))
+  ok('榜单文本含标签与视频', rk.includes('满级') && rk.includes('宏') && hasHost(rk, 'www.bilibili.com'))
   ok('榜单文本含数据来源', rk.includes('原神DPS数据库'))
   ok('缓存过期会提示', FT.rankText({ ...rankResult, stale: true }).includes('缓存已过期'))
   ok('空结果有兜底文案', FT.rankText({ ...rankResult, rows: [], total: 0 }).includes('没有符合条件的记录'))
@@ -272,7 +272,7 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
 
   const entry = FT.entryText({ row: rankResult.rows[0], rank: 3, total: 9, fetchedAt: Date.now() }, 'rank')
   ok('单条文本含名次与总数', entry.includes('第 3 名') && entry.includes('共 9 条'))
-  ok('单条文本含阵容与视频', entry.includes('阵容：') && entry.includes('bilibili.com'))
+  ok('单条文本含阵容与视频', entry.includes('阵容：') && hasHost(entry, 'www.bilibili.com'))
   const entryNoVideo = FT.entryText({ row: { ...rankResult.rows[0], video: '' }, rank: 1, total: 1, fetchedAt: Date.now() }, 'raid')
   ok('无视频时给兜底文案', entryNoVideo.includes('没有留下视频链接'))
 }

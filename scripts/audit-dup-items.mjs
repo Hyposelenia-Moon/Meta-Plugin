@@ -21,6 +21,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { isFilledCharacter } from './build-docx.mjs'
+import { stripTags } from './lib/html-text.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
@@ -30,7 +31,7 @@ const SHOW = process.argv.includes('--show')
 
 const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''))
 const names = readJson(path.join(giDir, '_order.json'))
-const strip = s => String(s ?? '').replace(/<[^>]*>/g, '')
+const strip = s => stripTags(s)
   .replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim()
 
 const { parseGuideJson } = await import(pathToFileURL(path.join(PLUGIN, 'model/codexIndex/parse.js')).href)

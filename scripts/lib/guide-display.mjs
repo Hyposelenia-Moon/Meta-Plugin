@@ -61,6 +61,8 @@
  * 文档里 `4.` 是毕业面板参考、`5.` 是命座推荐，显示上任其在前；
  * 编号徽标直接取本数组下标 +1，网页版与面板两边一致。
  */
+import { stripTags } from './html-text.mjs'
+
 export const DISPLAY_SECTIONS = [
   { key: 'weapons', title: '武器', kind: 'rows' },
   { key: 'artifacts', title: '圣遗物', kind: 'rows' },
@@ -856,13 +858,13 @@ function subSep (sep) {
 
 /** 显示文本是不是「暴击率」这一侧（`暴击` / `暴击率` 都算） */
 function isCritRateText (text) {
-  const t = String(text ?? '').replace(/<[^>]*>/g, '').trim()
+  const t = stripTags(text).trim()
   return t === '暴击率' || t === '暴击'
 }
 
 /** 显示文本是不是「暴击伤害」这一侧（`暴伤` / `爆伤` 展开后也算） */
 function isCritDmgText (text) {
-  return String(text ?? '').replace(/<[^>]*>/g, '').trim() === '暴击伤害'
+  return stripTags(text).trim() === '暴击伤害'
 }
 
 /**

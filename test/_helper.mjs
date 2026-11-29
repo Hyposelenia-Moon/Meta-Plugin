@@ -318,3 +318,15 @@ export function installFrameworkStubs (opts = {}) {
   globalThis.cfg = { bot: {}, renderer: {} }
   globalThis.segment = { image: (data) => ({ type: 'image', file: data }) }
 }
+
+/**
+ * 文本里第一个 http(s) 链接的主机名是否等于 host
+ *
+ * 断言「链接透传」时不要写 `text.includes('bilibili.com')`：那样 `https://evil.example/?u=bilibili.com`
+ * 也会通过。这里剥出第一条链接交给 URL 解析，只比对 hostname。
+ */
+export function hasHost (text, host) {
+  const m = /https?:\/\/[^\s"'<>）)】]+/.exec(String(text ?? ''))
+  if (!m) return false
+  try { return new URL(m[0]).hostname === host } catch { return false }
+}

@@ -13,6 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { fileURLToPath } from 'node:url'
+import { stripTags } from './lib/html-text.mjs'
 import {
   displayLines, normalizeGuideSections, DISPLAY_SECTIONS, EMPTY_TEXT, WEAPON_REFINE_HINT, FREE_MODULE_HINTS,
   displayText, displayLabel, constellationNumber, crownItems, isZeroValue, isBlankDisplay, ARTIFACT_KIND_LABEL
@@ -35,7 +36,7 @@ const readJson = f => {
 
 /** 面板模型 → 六个模块的纯文本（去掉 HTML 标签，便于肉眼核对与 diff） */
 function sectionTexts (sections) {
-  const strip = s => String(s ?? '').replace(/<[^>]*>/g, '')
+  const strip = s => stripTags(s)
     .replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
   const joinRow = row => [
     row.label ? `${strip(row.label)}：` : '',

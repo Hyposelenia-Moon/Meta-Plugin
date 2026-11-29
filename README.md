@@ -64,7 +64,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 ## 回归套件
 
 ```bash
-pnpm build && pnpm test     # 139 套；任意 cwd 可跑、不发真实网络、缺前置自动跳过
+pnpm build && pnpm test     # 140 套；任意 cwd 可跑、不发真实网络、缺前置自动跳过
 ```
 
 CI（`.github/workflows/ci.yml`，CI v7）：`push` / PR 上跑「编译 → `lib/` 入库门禁 → 全量套件」，

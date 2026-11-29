@@ -366,7 +366,7 @@ export function listRotations (dir = ROTATIONS) {
       team = Array.isArray(file.team) ? file.team : []
     } catch (err) {
       ok = false
-      error = String(err?.message ?? err)
+      error = errText(err)
     }
     return { id, name, team, ok, error }
   })
@@ -424,6 +424,15 @@ export function saveProfile (profile, dir = PROFILES) {
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }
 
+/**
+ * 异常 → 返回给浏览器的文案
+ *
+ * 只取 `err.message`（字符串），**不要**回落到 `String(err)`：把异常对象直接序列化给客户端
+ * 会把堆栈一类内部信息一并带出去（CodeQL js/stack-trace-exposure）。
+ * 完整错误由本地控制台负责，接口只给一句人能看懂的说明。
+ */
+const errText = (err) => (typeof err?.message === 'string' && err.message ? err.message : '未知错误')
+
 function sendJson (res, status, body) {
   const text = JSON.stringify(body)
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
@@ -461,10 +470,10 @@ export function createServer () {
         return sendJson(res, 200, { items })
       }
       if (req.method === 'GET' && url.pathname === '/api/sets') {
-        try { return sendJson(res, 200, { items: artifactSets() }) } catch (err) { return sendJson(res, 500, { error: String(err?.message ?? err) }) }
+        try { return sendJson(res, 200, { items: artifactSets() }) } catch (err) { return sendJson(res, 500, { error: errText(err) }) }
       }
       if (req.method === 'GET' && url.pathname === '/api/weapons') {
-        try { return sendJson(res, 200, { items: weaponCatalog() }) } catch (err) { return sendJson(res, 500, { error: String(err?.message ?? err) }) }
+        try { return sendJson(res, 200, { items: weaponCatalog() }) } catch (err) { return sendJson(res, 500, { error: errText(err) }) }
       }
       if (req.method === 'GET' && url.pathname === '/api/stat-tables') {
         const file = path.join(DATA, 'stat-tables.json')
@@ -479,7 +488,7 @@ export function createServer () {
         try {
           const M = await import(libUrl('model/MiaoPanelSource.js'))
           return sendJson(res, 200, { items: M.listCachedUids() })
-        } catch (err) { return sendJson(res, 500, { ok: false, error: String(err?.message ?? err) }) }
+        } catch (err) { return sendJson(res, 500, { ok: false, error: errText(err) }) }
       }
       if (req.method === 'GET' && url.pathname === '/api/miao/characters') {
         try {
@@ -498,7 +507,7 @@ export function createServer () {
               pieces: c.artis.length
             }))
           })
-        } catch (err) { return sendJson(res, 500, { ok: false, error: String(err?.message ?? err) }) }
+        } catch (err) { return sendJson(res, 500, { ok: false, error: errText(err) }) }
       }
       if (req.method === 'GET' && url.pathname === '/api/miao/panel') {
         try {
@@ -509,7 +518,7 @@ export function createServer () {
           const character = result.characters.find(c => c.charId === charId)
           if (!character) return sendJson(res, 404, { ok: false, error: '这个 uid 的缓存里没有该角色' })
           return sendJson(res, 200, { ok: true, uid: result.uid, cachedAt: result.cachedAt, character })
-        } catch (err) { return sendJson(res, 500, { ok: false, error: String(err?.message ?? err) }) }
+        } catch (err) { return sendJson(res, 500, { ok: false, error: errText(err) }) }
       }
       if (req.method === 'GET' && url.pathname === '/api/profiles') {
         return sendJson(res, 200, { items: listProfiles() })
@@ -540,7 +549,7 @@ export function createServer () {
         return sendJson(res, 200, { ok: true, panel: JSON.parse(fs.readFileSync(file, 'utf8')) })
       }
       if (req.method === 'GET' && url.pathname === '/api/profile') {
-        try { return sendJson(res, 200, { profile: readProfile(String(url.searchParams.get('id') ?? '')) }) } catch (err) { return sendJson(res, 404, { error: String(err?.message ?? err) }) }
+        try { return sendJson(res, 200, { profile: readProfile(String(url.searchParams.get('id') ?? '')) }) } catch (err) { return sendJson(res, 404, { error: errText(err) }) }
       }
       if (req.method === 'PUT' && url.pathname === '/api/profile') {
         const body = await readBody(req)
@@ -548,18 +557,18 @@ export function createServer () {
       }
       if (req.method === 'POST' && url.pathname === '/api/simulate') {
         const body = await readBody(req)
-        try { return sendJson(res, 200, await simulatePanel(body)) } catch (err) { return sendJson(res, 500, { ok: false, issues: [{ path: 'server', message: String(err?.message ?? err) }] }) }
+        try { return sendJson(res, 200, await simulatePanel(body)) } catch (err) { return sendJson(res, 500, { ok: false, issues: [{ path: 'server', message: errText(err) }] }) }
       }
       if (req.method === 'GET' && url.pathname === '/api/actions') {
         const key = String(url.searchParams.get('key') ?? '')
         if (!/^[A-Za-z0-9_-]+$/.test(key)) return sendJson(res, 400, { error: '缺少 key' })
-        try { return sendJson(res, 200, { items: actionsOf(key) }) } catch (err) { return sendJson(res, 404, { error: String(err?.message ?? err) }) }
+        try { return sendJson(res, 200, { items: actionsOf(key) }) } catch (err) { return sendJson(res, 404, { error: errText(err) }) }
       }
       if (req.method === 'GET' && url.pathname === '/api/rotations') {
         return sendJson(res, 200, { items: listRotations() })
       }
       if (req.method === 'GET' && url.pathname === '/api/rotation') {
-        try { return sendJson(res, 200, { file: await readRotation(String(url.searchParams.get('id') ?? '')) }) } catch (err) { return sendJson(res, 404, { error: String(err?.message ?? err) }) }
+        try { return sendJson(res, 200, { file: await readRotation(String(url.searchParams.get('id') ?? '')) }) } catch (err) { return sendJson(res, 404, { error: errText(err) }) }
       }
       if (req.method === 'PUT' && url.pathname === '/api/rotation') {
         const body = await readBody(req)
@@ -600,7 +609,7 @@ export function createServer () {
       }
       sendJson(res, 404, { error: 'not found' })
     } catch (err) {
-      sendJson(res, 500, { error: String(err?.message ?? err) })
+      sendJson(res, 500, { error: errText(err) })
     }
   })
 }

@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
+import { stripTags } from './lib/html-text.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const WORK = path.resolve(HERE, '..')
@@ -10,7 +11,7 @@ const gi = path.join(WORK, 'data', 'gi')
 
 const names = process.argv.slice(2)
 const { parseGuideJson } = await import(pathToFileURL(path.join(PLUGIN, 'model/codexIndex/parse.js')).href)
-const strip = s => String(s ?? '').replace(/<[^>]*>/g, '')
+const strip = s => stripTags(s)
   .replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim()
 
 const web = fs.readFileSync(path.join(WORK, 'guide.html'), 'utf8')

@@ -6,7 +6,7 @@
  * 以及越界/空结果的错误分支。
  */
 import path from 'node:path'
-import { checker, installFrameworkStubs, loadFixture, mod, requireDeps, tempDataDir } from './_helper.mjs'
+import { checker, hasHost, installFrameworkStubs, loadFixture, mod, requireDeps, tempDataDir } from './_helper.mjs'
 
 installFrameworkStubs()
 requireDeps('yaml')
@@ -62,7 +62,7 @@ const text = entryText(rankResult, 'rank')
 check('文本含名次与总数', text.includes(`第 ${withVideo.rank} 名`) && text.includes(`共 ${teams.length} 条`))
 check('文本含伤害与金数', text.includes(withVideo.damageText) && text.includes(`${withVideo.cost}金`))
 check('文本含阵容与命座', text.includes('玛薇卡(C6)'))
-check('文本含视频链接', text.includes(withVideo.video) && text.includes('bilibili.com'))
+check('文本含视频链接', text.includes(withVideo.video) && hasHost(text, 'www.bilibili.com'))
 check('文本含数据来源', text.includes('原神DPS数据库'))
 
 const noVideoText = entryText({ ...rankResult, row: noVideoRow, rank: noVideoRow.rank }, 'rank')

@@ -11,6 +11,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
+import { stripTags } from './lib/html-text.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
@@ -24,7 +25,7 @@ const build = await import(pathToFileURL(path.join(root, 'scripts/build-html.mjs
 const { deriveSections } = await import(pathToFileURL(path.join(root, 'scripts/lib/schema.mjs')).href)
 
 /** 去标签 + 去括注（件数/命座类括注只影响展示细节） */
-const clean = s => String(s ?? '').replace(/<[^>]*>/g, '').replace(/&gt;/g, '>').trim()
+const clean = s => stripTags(s).replace(/&gt;/g, '>').trim()
 /** 分隔符字形与两侧空格归一（`＞`↔`>`、` / `↔`/`、`｜`↔`/`），语义等价不算差异 */
 const canon = s => String(s ?? '')
   .replace(/[＞﹥]/g, '>')
@@ -46,7 +47,7 @@ const canon = s => String(s ?? '')
  *   · 分隔符字形（`＞`↔`>`、`｜`↔`/`）
  */
 const itemSig = (i, withLevel) => {
-  const noteLevel = Number(String(i.note ?? '').replace(/^[（(]\s*|\s*[）)]$/g, '').replace(/<[^>]*>/g, '').trim())
+  const noteLevel = Number(stripTags(i.note ?? '').replace(/^[（(]\s*|\s*[）)]$/g, '').trim())
   // 天赋等级只在**天赋行**里参与比对（面板把数字塞在 note、网页版在 level）
   let level = null
   if (withLevel) {

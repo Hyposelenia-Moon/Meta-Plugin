@@ -4,7 +4,7 @@
  * 出图依赖浏览器；回退文案是降级环境下唯一的信息出口，因此对「角色名、伤害、金数、
  * 名次、分页、数据时间」这些关键项逐一钉住。
  */
-import { checker, installFrameworkStubs, mod, requireDeps } from './_helper.mjs'
+import { checker, hasHost, installFrameworkStubs, mod, requireDeps } from './_helper.mjs'
 
 installFrameworkStubs()
 requireDeps('yaml')
@@ -49,7 +49,7 @@ check('榜单文本含分页与总数', rk.includes('共 1 条') && rk.includes(
 check('榜单文本含名次', rk.includes('#11'))
 check('榜单文本含伤害与金数', rk.includes('323.0 万') && rk.includes('48金') && rk.includes('限46/常2'))
 check('榜单文本含成员与命座', rk.includes('玛薇卡(C6)'))
-check('榜单文本含标签与视频', rk.includes('满级') && rk.includes('宏') && rk.includes('bilibili.com'))
+check('榜单文本含标签与视频', rk.includes('满级') && rk.includes('宏') && hasHost(rk, 'www.bilibili.com'))
 check('榜单文本含数据来源', rk.includes('原神DPS数据库'))
 
 const staleResult = { ...rankResult, stale: true }
