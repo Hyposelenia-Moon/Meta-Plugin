@@ -65,9 +65,10 @@ for (const name of APPS) {
   })
   ok('本组 4 个 app 共认领 5 条规则（raidTiers 认领 raidTiers + raidTiersPrompt）', covered.length === 5)
   push('覆盖的规则键不重复', covered.filter((k, i) => covered.indexOf(k) !== i), [])
-  // 其余规则各有归属：grade/teamDamage 在 v3 app 里、help 在帮助页、raidTiers 在危战 app
+  // 其余规则各有归属：grade 在练度 app 里、help 在帮助页、raidTiers 在危战 app
   // （2026-10-17：阿卡莎全部功能移除，`build` 与 `akashaBuild` 两条规则都已摘除）
-  const otherApps = ['raidTiers', 'grade', 'teamDamage']
+  // （2026-11-29：队伍伤害整体移除，`teamDamage` 规则不再存在）
+  const otherApps = ['raidTiers', 'grade']
   const otherCovered = otherApps.flatMap(name =>
     [...readText(path.join(pluginRoot, 'src', 'apps', `${name}.ts`)).matchAll(/reg:\s*RULES\.(\w+)/g)].map(m => m[1]))
   const allRules = Object.keys(C.RULES)

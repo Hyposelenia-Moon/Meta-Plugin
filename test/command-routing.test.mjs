@@ -75,16 +75,18 @@ check('所有命令的裸词形态都不被认领',
   [
     '攻略', '攻略帮助', '攻略说明', 'meta', 'Meta帮助',
     '胡桃攻略', '胡桃指南', '危战 矮灵 n7', '危战 矮灵',
-    '练度查询 胡桃', '队伍伤害 胡桃 行秋 夜兰 钟离',
+    '练度查询 胡桃',
     'meta状态', '榜单刷新', 'DPS帮助'
   ].every(m => matchCommand(m) === null && !isCodexCommand(m) && !isHelpCommand(m) && !isMetaHelpCommand(m)))
 check('同一批命令带 # 后都能认领',
   matchCommand('#危战 矮灵 n7')?.key === 'raidTiers' &&
   matchCommand('#练度查询 胡桃')?.key === 'grade' &&
-  matchCommand('#队伍伤害 胡桃 行秋 夜兰 钟离')?.key === 'teamDamage' &&
   matchCommand('#meta状态')?.key === 'status' &&
   matchCommand('#榜单刷新')?.key === 'admin' &&
   matchCommand('#DPS帮助')?.key === 'help' &&
   isHelpCommand('#攻略') && isMetaHelpCommand('#meta') && isCodexCommand('#胡桃攻略'))
+check('已移除的 #队伍伤害 不再被任何入口认领（2026-11-29）',
+  matchCommand('#队伍伤害 胡桃 行秋 夜兰 钟离') === null &&
+  matchCommand('#队伍伤害2 胡桃 行秋 夜兰 钟离') === null)
 
 finish()

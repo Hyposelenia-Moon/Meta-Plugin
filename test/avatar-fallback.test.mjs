@@ -2,7 +2,7 @@
  * 头像兜底与补图可见化（2026-11-26）
  *
  * 起因：站点立绘 `out/avatar/<character_id>.webp` 只在查询联网开着时才会下载。
- * 关着联网（默认）或站点抓不到时，榜单/危战/练度/队伍伤害页的成员头像整块变成文字方块，
+ * 关着联网（默认）或站点抓不到时，榜单/危战/练度页的成员头像整块变成文字方块，
  * 用户看不出是"没联网"还是"图挂了"。修法两层：
  *   1. `modules/teamView.ts` 的 `faceSrc`：站点立绘缺失时回落到 miao `imgs/face.webp`
  *      → Atlas 图标 → 文字占位，模板按 `avatar` → `faceSrc` → 文字 依次取；
@@ -122,8 +122,7 @@ const CI = await load('model/CharacterIndex.js')
     'raid.html': 'c',
     'char-dps.html': 'c',
     'tiers.html': 'c',
-    'grade.html': 'c', // 单行写法：{{if}}<img/>{{else if}}<img/>{{else}}<div>{{/if}}
-    'team-damage.html': 'm'
+    'grade.html': 'c' // 单行写法：{{if}}<img/>{{else if}}<img/>{{else}}<div>{{/if}}
   }
   const missing = []
   for (const [file, v] of Object.entries(TPLS)) {

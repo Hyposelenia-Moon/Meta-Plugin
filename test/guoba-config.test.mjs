@@ -83,16 +83,13 @@ const submitted = {
   // 2026-10-27：评分规则改为跟随 miao 面板（只留全局强制与逐角色覆盖）
   gradeRule: 'dps',
   gradeRuleOverrides: '胡桃:dps,钟离:support',
-  // 队伍伤害序号轴（2026-10-15 新增；配置里是一条紧凑字符串，锅巴用单行 Input 编辑）
-  teamDamageAxes: '1:保守轴=默认,2:重击轴=重击×8@20s',
   // 模块开关（2026-10-15 新增）：面板按模块**逐项**提交，配置文件里写成嵌套的 `modules:`
   ...Object.fromEntries(Object.entries(defaultConfig.modules).map(([key, value]) => [`module_${key}`, value]))
 }
 
-check('模块开关数量为 9', Object.keys(defaultConfig.modules).length === 9)
-check('模块开关默认值：teamDamage 关闭、其余开启',
-  defaultConfig.modules.teamDamage === false &&
-  Object.entries(defaultConfig.modules).filter(([k]) => k !== 'teamDamage').every(([, v]) => v === true))
+check('模块开关数量为 8', Object.keys(defaultConfig.modules).length === 8)
+check('模块开关默认值：全部开启',
+  Object.values(defaultConfig.modules).every(v => v === true))
 
 const saved = await configInfo.setConfigData(submitted, { Result })
 check('保存返回成功', saved.ok === true, JSON.stringify(saved))
@@ -113,8 +110,9 @@ check('写入可被 YAML 解析', (() => {
 const written = YAML.parse(writtenText)
 check('写入值正确', written.priority === 7000 && written.renderScale === 2 && written.dpsAvatarEnabled === false)
 check('代理值正确', written.proxy === 'http://proxy.example:8080')
-check('模块开关写成嵌套的 modules（9 键、teamDamage 保持默认关闭）',
-  Object.keys(written.modules || {}).length === 9 && written.modules?.teamDamage === false,
+check('模块开关写成嵌套的 modules（8 键、全部开启）',
+  Object.keys(written.modules || {}).length === 8 &&
+  Object.values(written.modules || {}).every(v => v === true),
   JSON.stringify(written.modules))
 
 const roundTrip = configInfo.getConfigData()

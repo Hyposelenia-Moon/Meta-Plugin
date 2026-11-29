@@ -11,8 +11,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 - **源码**：`src/` → `tsc` → `lib/`（目录结构一致）。
 - **分层**：`src/apps/`（命令薄壳）→ `src/modules/`（业务与查询）→ `src/model/`（外部适配：miao / mhydps / 本仓库商店 / Atlas 探测）→ `src/components/`（纯函数与常量，零 I/O，套件直接 import 编译产物）。
 - **维护者区**（ESM JS，不参与编译）：`data/`（攻略数据本体 + `_index.json` / `_order.json`）、`scripts/`（Word→JSON→页面流水线、编辑器服务、自检）、`templates/`、`resources/`（页面模板、编辑器前端、字体、背景图）、`tool/`（背景图裁剪与对比度脚本）。
-- **队伍模拟内核边界**：`src/modules/teamSimulation/` 对外只经 `index.ts`；目录内文件只用相对 import 指向本目录，`src/model/TeamBuildAdapter.ts` 是适配层（它依赖内核，内核不反向依赖它）。
-- **常用命令**：`pnpm build`、`pnpm test`（140 套）、`pnpm check`。
+- **常用命令**：`pnpm build`、`pnpm test`（64 套）、`pnpm check`。
 - **数据准备**：主文档 → `node scripts/parse-docx.mjs`；索引 `node scripts/build-index.mjs`；页面 `build-html.mjs` / `build-doc.mjs`。
 
 ### 快速参考
@@ -24,7 +23,6 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 | DPS（含角色档位视图） | `MetaDPS`（8000+0） | `#DPS [角色] [金数\|总榜] [标签] [主C] [绿玩] [页N]`（**`#` 必填**，不再接受 `榜` 后缀） | 2026-10-15 合并原 `#胡桃dps`；2026-10-17 重定分档；**2026-10-27**：裸 `#DPS` = 全库各金档（每档 6/5/4 条）；`总榜` = 平铺总榜；`12金` / `9-12金` = 该金数平铺前 10；`#DPS 胡桃` 仍为角色档位，`胡桃 12金` 改平铺前 10；裸词 `dps` 不再认领 |
 | 危战分档 | `Meta危战档位`（8000-5） | `#危战 <版本/首领/角色> n6\|n7` | n6/n7 **剥离**，档位必填；裸 `#危战` 是 miao 的命令，不认领；单档最多列 **10** 条，页头**不渲染副标题行**；排序 **金数升序 → 同金数耗时升序**（2026-10-17，n7/n6 同口径） |
 | 练度提升指南 | `Meta练度提升指南`（8000-5） | `#练度查询 胡桃` / `#练度查询 芙宁娜 辅助` | 攻略预设目标 × 当前配装（**不带 UID**）；miao 激活规则匹配预设，各预设独立维度与权重 |
-| 队伍伤害 | `Meta队伍伤害`（8000-5） | `#队伍伤害<N> A B C D [词条…] [UID]` | v3；N = 配置 `teamDamageAxes` 的序号轴（省略 = 1），词条**免前缀**；旧 `轴:`/`词条:` 已废除 |
 | 视频名次（**后缀式**） | 随 `rank` / `raidTiers`（无独立 app） | `#DPS 刻晴 48金视频1` / `#危战 矮灵 n7 视频3` | 原 `#视频` / `#危战视频` 前缀式与 `video` app **已废除**（用户 2026-10-15 定）；「视频名次」模块开关保留，在后缀分发处拦截 |
 | 状态 | `Meta状态`（8000-10） | `#meta状态` | 含联网开关、头像缓存与「上次补图」结果 |
 | 榜单刷新 | `Meta数据管理`（8000-10，master） | `#榜单刷新` | 仅主人；旧三种写法行为相同，只留一条 |
@@ -35,7 +33,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 > **页面头像来源（2026-11-26）**：`src/modules/teamView.ts` 的 `memberViews()` **只填一个来源** ——
 > `avatar`（站点缓存 `out/avatar/<character_id>.webp`）优先；缺失时填 `faceSrc`（miao `meta-gs/character/<中文名>/imgs/face.webp`
 > → Atlas 图标，均为绝对 `file://`），两者皆空才由模板画 `.avatar-text` 文字。六张页面模板按
-> `{{if c.avatar}}` → `{{else if c.faceSrc}}` → 文字 依次回落（`rank` / `raid` / `char-dps` / `tiers` / `grade` / `team-damage`），
+> `{{if c.avatar}}` → `{{else if c.faceSrc}}` → 文字 依次回落（`rank` / `raid` / `char-dps` / `tiers` / `grade`），
 > **不许**再直接拼 `{{_data_path}}/avatar/…`。`src/apps/grade.ts` 的参考 DPS 行是显式 `map`，新增字段要同步投影。
 > 补图结果进 `AvatarStore.avatarFillStatus()`（`network-off` / `all-cached` / `done` / `no-targets` + 成败张数 + 首条错误），
 > `#meta状态` 据此写「上次补图：…」，失败时 `logger.warn` 不再静默。偏差 B21 由 `test/mhydps-parity.test.mjs` 抹掉 `faceSrc`、
@@ -56,7 +54,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 > 页面级只允许 `:root` / `body.elem-*` 这类**令牌块**；**不给立绘行内部类写规则** —— `.gd-basic` / `.gd-main-pic` /
 > `.gd-char-` / `.gd-talent` / `.gd-cons` 一个都不许出现，`body.gd-elem-*` 是元素标记、放行），
 > 四张图都消费 `mx`：练度 `grade.html`、攻略 `codex.html`（miao 外壳与
-> `.talent-icon` 不动）、队伍伤害 `team-damage.html`。
+> `.talent-icon` 不动）。
 > 练度页的冻结立绘行 `.gd-basic` 子树与 miao 原生名次面板不受影响。设计规格与离线预览包：
 > `D:\Downloads\QQ\Meta-UI设计包.zip`（落地范围：阶段 1–4、不新增维度、§12 各条按规格默认）。
 
@@ -69,7 +67,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 >    元素色只作**弱点缀**：章节号 / 总分 / 证据号 + 纸面顶部 3px 细条（`.mx-content::after`）。
 > ③ 立绘→纸面过渡带是 `.page--soft .mx-content::before`（高度 `--mx-hero-fade`，默认 96px，置 0 即关闭）；
 >    **只在浅色主题页生效** —— 攻略页继承 miao 外壳，不得被这层雾盖住页头。立绘行 `.gd-basic` 的 DOM/样式一行未动。
-> ④ 已启用：`dps/grade.html`、`dps/team-damage.html`（`class="page page--soft"`）；
+> ④ 已启用：`dps/grade.html`（`class="page page--soft"`）；
 >    榜单/危战/状态/帮助系列**未启用**（密集表格结构不动，按审核 Q10 先验证再扩展）。
 > ⑤ 后续（审核 §4.2）：要上亚克力/半透明主题，必须先补 alpha 合成 + 实际渲染背景的对比度门禁，
 >    并在含立绘整页与真实发送格式上测图积/耗时。
@@ -78,13 +76,13 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 > ① 页面背景 = miao 的元素底 `common/bg/bg-{元素}.webp`（**只引用不复制**，见 `base.css` 的 `.page--elem` / `--page-art`），
 >    并柔化成"氛围底"：`filter: blur(16px) saturate(1.35) brightness(1.18)` + `--page-scrim` 压暗；
 >    未识别元素退回柔和渐变（同一 `background-image` 栈的第二层起）。
-> ② 数据区（练度 / 队伍伤害）= `.mx-content--glass`：**miao 图鉴模块卡**的表层
+> ② 数据区（练度）= `.mx-content--glass`：**miao 图鉴模块卡**的表层
 >    （10px 圆角 + 柔和外阴影 + 1px 浅环；标题条 `rgba(0,0,0,.4)` + 金色 `#d3bc8e`，照 `common.css` 的 `.cont`/`.cont-title`），
 >    内部行**不用斑马底**，靠细分隔线 + 行高；数值/进度条用 miao 金渐变，达标用绿 `#90e800`。
 >    文字不透明度按"元素底最亮像素 → 压暗层 → 卡片"的 alpha 合成验 ≥4.5:1（`test/presentation.test.mjs`）。
 > ③ 攻略页**排版回到本插件迭代前的自绘版式**（`card` + `codex-row`，不继承 miao 图鉴外壳），
 >    仍走同一张元素底；长标签独占一行、占位值在视图层归一。
-> ④ 已启用元素底的页面：练度 / 队伍伤害 用 `class="page page--elem"`；攻略页用 `gd-elem-*` + `page--elem`；
+> ④ 已启用元素底的页面：练度页用 `class="page page--elem"`；攻略页用 `gd-elem-*` + `page--elem`；
 >    榜单/危战/状态/帮助系列**未启用**（密集表格结构保持原样，按审核 Q10 先验证再扩展）。
 > ⑤ 要上半透明亚克力主题前，先按审核 §4.2 补 alpha 合成 + 实际渲染背景门禁与含立绘整页的图积/耗时实测。
 
@@ -131,10 +129,6 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 | 图形化编辑器、保存即发布（含「预览 = bot 实发页面」） | [docs/脚本-编辑器与发布.md](./docs/脚本-编辑器与发布.md) |
 | 解析告警（防呆，不静默） | [docs/脚本-解析告警.md](./docs/脚本-解析告警.md) |
 | 测试命令、前置与跳过 | [docs/测试.md](./docs/测试.md) |
-| 队伍模拟 P0 的分层、契约、目标口径与已知限制 | [docs/队伍模拟-P0底座.md](./docs/队伍模拟-P0底座.md) |
-| 队伍模拟 P0 与重构方案的契约差异、裁决与落地状态 | [docs/队伍模拟-P0与重构方案差异.md](./docs/队伍模拟-P0与重构方案差异.md) |
-| 队伍模拟 P1 纯岩试点的契约、时间模型、四角色拆解与数据需求 | [docs/队伍模拟-P1纯岩试点设计.md](./docs/队伍模拟-P1纯岩试点设计.md) |
-| 数据包与轴的字段、单位、校验与录入步骤（**录数据前必看**） | [docs/队伍模拟-P1数据包格式.md](./docs/队伍模拟-P1数据包格式.md) |
 | 许可、字体、版权声明、数据来源 | [docs/许可与来源.md](./docs/许可与来源.md) |
 | 待办与规划（含 Atlas 导出清单） | [docs/待办与规划.md](./docs/待办与规划.md) |
 | 盘符映射、部署机、本机工作区 | `docs/private/`（**不入库，新克隆上不存在**） |
@@ -175,7 +169,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 3. **命令表单一来源** — 所有命令正则只在 `src/components/constants.ts` 的 `RULES` 定义一处，元数据（插件名 / 文案 / 权限 / 优先级偏移 / 模块键）只在 `COMMANDS`，判定只在 `matchCommand`；app 里只允许 `reg: RULES.x` + `COMMANDS.find(...)`。改命令必须同轮更新 `COMMANDS.dsc`、帮助页（`resources/help/help-cfg.js`）、README、[docs/功能与命令.md](./docs/功能与命令.md) 与相关套件。
    **所有命令必须带 `#`**（2026-10-27 用户定：全部规则从 `^#?` 收紧为 `^#`，裸词不再认领；`#DPS榜` 同批废除、统一为 `#DPS`）。
    历史：合并前的 `DPS_RULES` 冻结面已按用户 2026-10-15 的决定**整体废除**（偏差 **B17**，`test/constants-parity.test.mjs` 守着"旧名一个都不许复活"）；快照仍守着**非命令**常量（标量 / 映射表 / 纯函数）与合并前逐字一致。
-   子项：**帮助页只写使用者向内容**（`resources/help/help-cfg.js`）——不得出现配置键、文件名、"改配置"这类要开发者/管理员处理的说明；**不展示需要管理员先配置的非默认序号轴**（只写 `#队伍伤害 四人名`）；标题过长靠 CSS 换行（`resources/{codex,dps}/help.html` 的 `.entry-cmd` 已去掉 `nowrap`+`ellipsis`）。`test/dps-help-config.test.mjs` 三个门禁守着这三点。
+   子项：**帮助页只写使用者向内容**（`resources/help/help-cfg.js`）——不得出现配置键、文件名、"改配置"这类要开发者/管理员处理的说明；标题过长靠 CSS 换行（`resources/{codex,dps}/help.html` 的 `.entry-cmd` 已去掉 `nowrap`+`ellipsis`）。`test/dps-help-config.test.mjs` 的门禁守着这两点。
 13. **练度评分口径（2026-10-29 用户确认：独立攻略预设）** — 查询先解析角色（标准名 → Atlas 正式别名门面 → miao 别名 → 唯一包含），再读取 miao 面板当前规则选择预设；手动指定优先，其次预设规则精确名/正则、规则标题方向、属性权重；歧义不猜，提示指定预设。
     `schema:3` 的 `presets` 各自独立保存 `meta/v2/freeModules/topConstellations/match/weights`；选中后投影再提取目标，禁止混用其它预设。
     输出默认 `artifact:30,panel:30,weapon:20,talent:20`；辅助默认 `artifact:0,panel:50,weapon:25,talent:25`；每份预设可覆盖权重，0 不计分。缺目标不计分、关键玩家数据缺失待评；证据与建议必须采用相同判定。
@@ -200,41 +194,22 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。
 9. **锅巴模板替换必须用回调** — `template.replace(re, () => String(value))`：直接传字符串会把值里的 `$&` / `$1` 当替换语法（`src/guoba/index.ts`）。
 10. **编辑器静默陷阱** — 事件委托必须 `closest('[data-act]')` 往上找（行尾图标是内联 SVG，`e.target` 常是 `<path>`）；保存失败（`res` 为 `null`）时**先返回**，否则会清掉未落盘草稿；`git diff --cached` 必须带 `-z`（默认 `quotePath` 会把中文路径转义，逐行比较会把自己人判成"范围外"而阻止提交）；改过共享层**必须重启编辑器进程**（长驻进程会缓存旧模块）。
 11. **框架截图契约** — `runtime.render(plugin, path, data, cfg)` 的 `retType` 属于**第 4 参**；本版 `puppeteer.screenshot` 返回**图片消息段**（不是 base64），拿到段要直接 `e.reply` 发送；只有当框架已经自己发图（返回 `true`）或我们确实拿到图时才 `return true`，否则一律 `false` 交同源文本回退。
-12. **两层开关正交** — 配置里两组开关各管一段，**不得互相替代**：`modules.*`（**功能层**，9 个模块，默认全开、`teamDamage` 默认关闭：关闭时命令不响应）｜`networkEnabled`（**查询联网层**，见第 8 条）。模块开关的接入方式：非接管类在 handler 首行 `if (await moduleGateReply('<key>', e)) return true`；接管类（攻略 / 帮助）在 `accept` 与 handler 两处都判 `moduleOff('<key>')` 并返回 `false`（**框架的 `accept` 只影响认领，不会跳过本插件自己的 rule**，只改一处会变成"不认领却照样吃掉消息"）。新增命令模块必须同轮登记 `MODULE_KEYS` / `MODULE_LABELS` 与 [docs/功能与命令.md](./docs/功能与命令.md) 的开关表。
+12. **两层开关正交** — 配置里两组开关各管一段，**不得互相替代**：`modules.*`（**功能层**，8 个模块，默认全开：关闭时命令不响应）｜`networkEnabled`（**查询联网层**，见第 8 条）。模块开关的接入方式：非接管类在 handler 首行 `if (await moduleGateReply('<key>', e)) return true`；接管类（攻略 / 帮助）在 `accept` 与 handler 两处都判 `moduleOff('<key>')` 并返回 `false`（**框架的 `accept` 只影响认领，不会跳过本插件自己的 rule**，只改一处会变成"不认领却照样吃掉消息"）。新增命令模块必须同轮登记 `MODULE_KEYS` / `MODULE_LABELS` 与 [docs/功能与命令.md](./docs/功能与命令.md) 的开关表。
 
 ## 测试
 
 ```bash
-pnpm build && pnpm test     # 140 套；任意 cwd 可跑、不发真实网络、缺前置自动跳过
+pnpm build && pnpm test     # 64 套；任意 cwd 可跑、不发真实网络、缺前置自动跳过
 ```
 
 - 缺 bot / miao 时渲染类套件自动跳过；设 `META_MIAO_DIR` / `META_ATLAS_DIR` 指向真实资源可启用更严断言。
-- **miao 元数据子集**：`test/fixtures/miao/`（miao-plugin MIT，九角色 + 七武器 + 套装表）。依赖「运行时现算永久数据」的套件在 import `PermanentSource.js` 前调 `useMiaoFixtures()`，否则 CI（无 miao）整批红——2026-11-29 就是 17 套一起挂。新增用例用到别的角色/武器要同步往子集里补文件（见该目录 `README.md`）。
 - **CI（CI v7，`.github/workflows/ci.yml`）**：push / PR 跑 `npm install` → `tsc` → `git status --porcelain -- lib`（lib 入库门禁）→ `node test/run.mjs`；干净检出必须**先编译**再跑套件，否则 git 不保留 mtime 会让 `lib-fresh` 误红（`lib-fresh` 改内容门禁仍列在待办里）。
 - 冻结门禁：`mhydps-parity`（与合并前逐字等价）、`constants-parity`（常量快照）、`codex-parity`（131/131 逐字段）。
 - **行为级契约套件**（用假对象/真实构建器驱动编译产物，不查源码正则）：
-  `miao-artis-contract`（`Artis` 实例形状、`sets` 件数）、`miao-damage-rows`（`{ret}` 伤害结果契约与三种失败口径）、
+  `miao-artis-contract`（`Artis` 实例形状、`sets` 件数）、
   `grade-guide-targets`（`kind` 分桶、组合候选、建议口径）、
-  `modules-switch`（模块开关的默认值、深合并、闸门拦截与放行、非接管类 app 的接线（7 个））、
-  `render-fallback`（`retType` 第 4 参、图片消息段返回、失败一律回退）、
-  `team-build-adapter`（miao 面板到 `CharacterBuild` 的校验：主词条部位匹配、五星满级 4 条副词条、实例 id 与角色 id 一致）、
-  `team-sim-build`（四个独立角色的永久面板算式、`talents.modifiers` 来源登记、`panelCheck` 拒绝）、
-  `team-sim-formula`（普通直伤各乘区、减防 0.9 上限、负抗不截断、目标预设绑定与回填）、
-  `team-sim-legacy`（`legacyEstimate` 的三项标记与入参隔离）、
-  `team-sim-timeline`（整数帧调度、相位顺序、取消窗口、冷却与产球回能、帧率档位、换人语义与确定性）、
-  `team-sim-hit-damage`（时间轴命中接到直伤公式：结算属性与元素加成映射、减益必须显式 0、目标与面板拒绝项）、
-  `team-sim-pack`（数据包与轴的拒绝项：版本、动作 id 与键一致、未知动作、帧率档位与初始资源）、
-  `team-sim-team-run`（数据包 → 轴 → 面板 → 时间线 → 结算的串联与每关拒绝；端到端伤害与直接调公式逐段一致）、
-  `team-sim-effects`（效果表的面板增量与敌人减益：触发先于伤害、自己不吃自己的加成、叠层上限与刷新/忽略策略、未登记触发拒绝）、
-  `team-sim-reactions`（元素反应：等级系数表与倍率、增幅乘基础区、激化加基础区、剧变单独成段、状态型与配对错误拒绝）、
-`team-sim-special-reactions`（月反应与星烁：倍率与计数、6×EM 精通曲线、专用加成与提升乘区、暴击为显式乘区、单独成段）、
-  `team-sim-dps-standard`（队伍 DPS 固定标准：110 级小宝/10% 抗性/120 秒/0 能量四项常量与违规路径、窗口帧数随档位换算）、
-  `team-sim-mechanisms`（纯岩四角色机制层：Q 窗口、五郎岩人数分档、钟离减抗、阿贝多召唤物、乱神之怪力层数与违规）、
-  `team-sim-p4`（披露字段、数据包与轴的差异报告、逐事件机制日志）、
-`team-sim-p5`（录制导入换算与发布闸门）、
-  `team-sim-attribution`（效果贡献：逐项去掉后重跑的差额、未触发项恒为 0、去掉后跑不起来记 skipped、基线失败只说不可用）、
-  `team-sim-report`（一轮结果的投影：每角色/每动作合计、触发次数、在场覆盖、近似项、失败问题与摘要行）、
-  `team-sim-metrics`（黄金集与误差指标脚手架：用例来源与重复 id 校验、相对误差与分角色贡献偏差、闸门结论；synthetic 不计入闸门）。
+  `modules-switch`（模块开关的默认值、深合并、闸门拦截与放行、非接管类 app 的接线（5 个））、
+  `render-fallback`（`retType` 第 4 参、图片消息段返回、失败一律回退）。
 - 维护者区自检（不在 `pnpm test` 内）：`node scripts/editor-selftest.mjs`（258/258）、`display-selftest.mjs`、`display-audit.mjs`、`audit-guide-html.mjs`。`node scripts/scan-portrait-padding.mjs` 是**按需**跑的白边扫描（生成 `out/portrait-padding.json`，攻略页立绘据此跳过白边图；图库变动后重跑）。
 - 细节与固定验收集见 [docs/测试.md](./docs/测试.md) 与 [docs/改动传播清单.md](./docs/改动传播清单.md)。
 

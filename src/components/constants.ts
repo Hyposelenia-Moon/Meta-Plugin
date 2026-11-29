@@ -373,13 +373,6 @@ export const RULES = {
    * UID 可省略：账号默认走 miao 的米游社绑定。
    */
   grade: /^#练度查询(?:\s+([\s\S]+))?$/,
-  /**
-   * `#队伍伤害<N> 胡桃 行秋 夜兰 钟离 暴击+20` —— 整队关键伤害 + 同阵容参考
-   *
-   * 轴 = 配置项 `teamDamageAxes` 里的序号轴（省略 = 1）；词条**免前缀**；旧 `轴:`/`词条:` 已废除。
-   * ⚠ `(\d{1,2})?` 只吃 1~2 位数字：`#队伍伤害 123456789 胡桃 …` 里的 9 位 UID 不会被当轴序号。
-   */
-  teamDamage: /^#队伍伤害\s*(\d{1,2})?(?:\s+([\s\S]+))?$/,
   /** `#meta状态` */
   status: /^#meta状态$/,
   /**
@@ -405,7 +398,7 @@ export type RuleKey = keyof typeof RULES
 export function matchCommand (msg: string): { key: RuleKey, match: RegExpMatchArray } | null {
   const text = String(msg ?? '')
   const order: RuleKey[] = [
-    'raidTiers', 'admin', 'help', 'status', 'grade', 'teamDamage', 'raidTiersPrompt', 'rank'
+    'raidTiers', 'admin', 'help', 'status', 'grade', 'raidTiersPrompt', 'rank'
   ]
   for (const key of order) {
     const match = text.match(RULES[key])
@@ -439,7 +432,6 @@ export const COMMANDS: ReadonlyArray<CommandMeta> = [
   { key: 'rank', rules: ['rank'], name: 'MetaDPS', dsc: '#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N]（不带参数=各金档最高伤害；12金/9-12金=该金数前 10；总榜=全库按伤害；加 `视频N` 取该名次的视频）', permission: 'all', priorityOffset: 0 },
   { key: 'raidTiers', rules: ['raidTiers', 'raidTiersPrompt'], name: 'Meta危战档位', dsc: '#危战 [版本/首领/角色] n6|n7 [视频N] — 幽境危战分档（n7 ≤70s 速通档 / n6 险胜档）', permission: 'all', priorityOffset: -5 },
   { key: 'grade', rules: ['grade'], name: 'Meta练度提升指南', dsc: '#练度查询 胡桃 — 攻略目标 × 当前配装 → 总体练度 + 面板档 + 提升建议', permission: 'all', priorityOffset: -5 },
-  { key: 'teamDamage', rules: ['teamDamage'], name: 'Meta队伍伤害', dsc: '#队伍伤害<N> 胡桃 行秋 夜兰 钟离 [暴击+20 爆伤+40] — 整队关键伤害 + 参考 DPS + 同阵容参考（N = 轴序号，省略 = 1）', permission: 'all', priorityOffset: -5 },
   { key: 'status', rules: ['status'], name: 'Meta状态', dsc: '#meta状态', permission: 'all', priorityOffset: -10 },
   { key: 'help', rules: ['help'], name: 'Meta帮助', dsc: '#DPS帮助', permission: 'all', priorityOffset: -10 },
   { key: 'admin', rules: ['admin'], name: 'Meta数据管理', dsc: '#榜单刷新 — 立即重新抓取榜单缓存（仅主人）', permission: 'master', priorityOffset: -10 }

@@ -42,8 +42,9 @@ push('示例文件键集合 == defaultConfig 键集合', Object.keys(example).so
 
 // ---------- 2. defSet 模板占位符与配置键一一对应 ----------
 // `modules` 是**嵌套对象**：模板与锅巴表单按模块逐项展开（`meta_module_<key>` / 字段 `module_<key>`），
-// 所以这里比较的是"标量键 + 9 个模块键"的并集（2026-10-15 起：`charDps` / `raid` 随命令合并移除；
-// 2026-10-17：阿卡莎全部功能（`build` / `akashaBuild` 与六个 akasha 配置键）整体移除）
+// 所以这里比较的是"标量键 + 8 个模块键"的并集（2026-10-15 起：`charDps` / `raid` 随命令合并移除；
+// 2026-10-17：阿卡莎全部功能（`build` / `akashaBuild` 与六个 akasha 配置键）整体移除；
+// 2026-11-29：队伍伤害整体移除）
 const moduleKeys = [...C.MODULE_KEYS].sort()
 const scalarKeys = keys.filter(k => k !== 'modules')
 const expectedVars = [...scalarKeys.map(k => `meta_${k}`), ...moduleKeys.map(k => `meta_module_${k}`)].sort()
@@ -51,10 +52,8 @@ const expectedFields = [...scalarKeys, ...moduleKeys.map(k => `module_${k}`)].so
 const flatDefaults = { ...defaults, ...Object.fromEntries(moduleKeys.map(k => [`module_${k}`, defaults.modules[k]])) }
 delete flatDefaults.modules
 
-ok('模块开关默认值：teamDamage 关闭', C.defaultModules.teamDamage === false)
-ok('模块开关默认值：其余全部开启',
-  moduleKeys.filter(k => k !== 'teamDamage').every(k => C.defaultModules[k] === true))
-push('模块键数量 == 9', moduleKeys.length, 9)
+ok('模块开关默认值：全部开启', moduleKeys.every(k => C.defaultModules[k] === true))
+push('模块键数量 == 8', moduleKeys.length, 8)
 
 const defsetPath = path.join(pluginRoot, 'defSet', 'config.yaml')
 ok('defSet/config.yaml 存在', fs.existsSync(defsetPath))
@@ -106,7 +105,7 @@ if (fs.existsSync(target)) {
   push('兜底值 dpsPageSize', wrote.dpsPageSize, defaults.dpsPageSize)
   push('写入后键集合不变', Object.keys(wrote).sort(), keys)
   push('写入后 modules 键集合不变', Object.keys(wrote.modules || {}).sort(), moduleKeys)
-  push('未提交的模块开关回落默认（teamDamage 仍关闭）', (wrote.modules || {}).teamDamage, false)
+  push('未提交的模块开关回落默认（video 仍开启）', (wrote.modules || {}).video, true)
 
   const loaded = C.loadConfig()
   push('loadConfig 读回 priority', loaded.priority, 123)

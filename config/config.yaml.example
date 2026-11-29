@@ -19,8 +19,6 @@ modules:
   rank: true
   raidTiers: true
   grade: true
-  # 队伍伤害：默认关闭（用户 2026-10-15 定）
-  teamDamage: false
   video: true
   status: true
   admin: true
@@ -58,6 +56,3 @@ gradeRule: "auto"
 
 # 逐角色覆盖（已废弃，同上）
 gradeRuleOverrides: ""
-
-# 队伍伤害的序号轴表（已废弃：内置序号轴已废除，改用录制轴文件；字段保留只为旧配置可读）
-teamDamageAxes: "1:保守轴=默认"

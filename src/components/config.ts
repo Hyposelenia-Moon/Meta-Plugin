@@ -26,7 +26,7 @@ import { MAX_PAGE_SIZE } from './constants.js'
  */
 export const MODULE_KEYS = [
   'codex', 'help', 'rank', 'raidTiers',
-  'grade', 'teamDamage', 'video', 'status', 'admin'
+  'grade', 'video', 'status', 'admin'
 ] as const
 
 export type ModuleKey = (typeof MODULE_KEYS)[number]
@@ -38,15 +38,14 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   rank: 'DPS 排行',
   raidTiers: '危战分档',
   grade: '练度提升指南',
-  teamDamage: '队伍伤害',
   video: '视频名次',
   status: '状态页',
   admin: '榜单刷新'
 }
 
-/** 默认全开；`teamDamage`（队伍伤害）暂时默认关闭（用户 2026-10-15 要求） */
+/** 默认全开 */
 export const defaultModules: Record<ModuleKey, boolean> = Object.fromEntries(
-  MODULE_KEYS.map(key => [key, key !== 'teamDamage'])
+  MODULE_KEYS.map(key => [key, true])
 ) as Record<ModuleKey, boolean>
 
 /** 运行时配置的形状（新增键时：同轮同步 defSet 模板、example、guoba 的 TEMPLATE_VARS/DEFAULTS） */
@@ -56,7 +55,7 @@ export interface MetaConfig {
   /** 渲染缩放 */
   renderScale: number
   /**
-   * 模块功能开关（功能层）：`{ codex: true, teamDamage: false, … }`，键见 `MODULE_KEYS`
+   * 模块功能开关（功能层）：`{ codex: true, rank: true, … }`，键见 `MODULE_KEYS`
    *
    * 关闭的模块**命令不响应**：非接管类回一条统一提示，接管类（攻略 / 帮助）不认领、放行给其他插件。
    */
@@ -88,13 +87,6 @@ export interface MetaConfig {
   gradeWeights: string
   /** 面板三档阈值（`big:0.9,normal:0.6,small:0.3`） */
   gradePanelTiers: string
-  /**
-   * 队伍伤害的**序号轴**（2026-10-15 用户定）
-   *
-   * 写法：`序号:名称=轴定义`，逗号分隔；轴定义 = `关键词×次数@窗口s`（多段用 `+`），
-   * `默认` 或留空 = 保守轴（每人最高单次 ×1／20s）。例：`1:保守轴=默认,2:重击轴=重击×8@20s`
-   */
-  teamDamageAxes: string
   /** 总体练度九档阈值（`MAX:100,ACE:88,…`，低于最后一项记 D） */
   gradeRankThresholds: string
   /**
@@ -123,7 +115,6 @@ export const defaultConfig: MetaConfig = {
   gradePanelTiers: 'big:0.9,normal:0.6,small:0.3',
   gradeRule: 'auto',
   gradeRuleOverrides: '',
-  teamDamageAxes: '1:保守轴=默认',
   /** 2026-11-02 用户定：九档阈值写死，本项已废弃（保留字段只为旧配置可读，不再生效） */
   gradeRankThresholds: 'MAX:100,ACE:90,SSS:80,SS:70,S:60,A:50,B:40,C:30,D:20'
 }
@@ -204,7 +195,7 @@ export function getRenderScale (): number {
 /**
  * 模块是否启用（功能层）
  *
- * 缺省值：`teamDamage` 默认关闭、其余默认开启；显式 `false` 才算关闭。
+ * 缺省值：全部默认开启；显式 `false` 才算关闭。
  */
 export function isModuleEnabled (key: ModuleKey): boolean {
   const value = (loadConfig().modules || {})[key]

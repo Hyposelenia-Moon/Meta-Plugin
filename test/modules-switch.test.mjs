@@ -25,19 +25,18 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
   /*
    * 2026-10-17：阿卡莎全部功能移除 —— 模块键由 10 个减为 9 个（`build` 练度榜随之删除）。
    */
-  ok('模块键 9 个且含全部命令模块',
-    C.MODULE_KEYS.length === 9 &&
-    ['codex', 'help', 'rank', 'raidTiers', 'grade', 'teamDamage', 'video', 'status', 'admin']
+  ok('模块键 8 个且含全部命令模块',
+    C.MODULE_KEYS.length === 8 &&
+    ['codex', 'help', 'rank', 'raidTiers', 'grade', 'video', 'status', 'admin']
       .every(k => C.MODULE_KEYS.includes(k)))
-  ok('已删除的模块键不再出现（build / akashaBuild）',
+  ok('已删除的模块键不再出现（build / akashaBuild / teamDamage）',
     !C.MODULE_KEYS.includes('build') && !C.MODULE_KEYS.includes('akashaBuild') &&
-    C.MODULE_LABELS.build === undefined && C.MODULE_LABELS.akashaBuild === undefined)
-  ok('默认：队伍伤害关闭、其余全部开启',
-    C.defaultModules.teamDamage === false &&
-    C.MODULE_KEYS.filter(k => k !== 'teamDamage').every(k => C.defaultModules[k] === true))
+    C.MODULE_LABELS.build === undefined && C.MODULE_LABELS.akashaBuild === undefined &&
+    !C.MODULE_KEYS.includes('teamDamage') && C.MODULE_LABELS.teamDamage === undefined)
+  ok('默认：全部开启', C.MODULE_KEYS.every(k => C.defaultModules[k] === true))
   ok('每个模块都有中文名', C.MODULE_KEYS.every(k => typeof C.MODULE_LABELS[k] === 'string' && C.MODULE_LABELS[k].length > 0))
   ok('关闭提示里带配置键（可自助开启）',
-    C.moduleOffText('teamDamage').includes('modules.teamDamage') && C.moduleOffText('teamDamage').includes(C.MODULE_LABELS.teamDamage))
+    C.moduleOffText('video').includes('modules.video') && C.moduleOffText('video').includes(C.MODULE_LABELS.video))
 }
 
 // ---------- ② 关闭判定来自配置文件（含部分覆盖） ----------
@@ -53,10 +52,9 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
     fs.writeFileSync(file, 'modules:\n  grade: false\n', 'utf8')
     ok('② 只写一个模块也能生效（深合并）', C.isModuleEnabled('grade') === false)
     ok('② 未写的模块仍走默认（rank 开启）', C.isModuleEnabled('rank') === true)
-    ok('② 未写 teamDamage 时仍按默认关闭', C.isModuleEnabled('teamDamage') === false)
+    ok('② 未写的模块按默认开启（video 开启）', C.isModuleEnabled('video') === true)
 
-    fs.writeFileSync(file, 'modules:\n  teamDamage: true\n  video: false\n', 'utf8')
-    ok('② 显式开启 teamDamage 生效', C.isModuleEnabled('teamDamage') === true)
+    fs.writeFileSync(file, 'modules:\n  video: false\n', 'utf8')
     ok('② 显式关闭 video 生效', C.isModuleEnabled('video') === false)
     ok('② disabledModules 列出被关闭的模块', C.disabledModules().join(',') === 'video')
     ok('② 歧义值按"未显式 false 即开启"处理', (() => {
@@ -105,15 +103,15 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
     const replies = []
     const e = { reply: async (msg) => { replies.push(String(msg)); return true } }
 
-    fs.writeFileSync(file, 'modules:\n  teamDamage: false\n', 'utf8')
-    ok('④ teamDamage 默认关闭 → 闸门拦截', (await moduleGateReply('teamDamage', e)) === true)
-    ok('④ 回了一条带模块名的提示', replies.length === 1 && replies[0].includes('队伍伤害') && replies[0].includes('modules.teamDamage'))
+    fs.writeFileSync(file, 'modules:\n  grade: false\n', 'utf8')
+    ok('④ 模块被关闭 → 闸门拦截', (await moduleGateReply('grade', e)) === true)
+    ok('④ 回了一条带模块名的提示', replies.length === 1 && replies[0].includes('练度') && replies[0].includes('modules.grade'))
 
     replies.length = 0
     fs.writeFileSync(file, 'modules:\n  grade: true\n', 'utf8')
     ok('④ 模块开启 → 闸门放行（不回复）', (await moduleGateReply('grade', e)) === false && replies.length === 0)
 
-    ok('④ 接管类用纯判定 moduleOff()', moduleOff('codex') === false && moduleOff('teamDamage') === true)
+    ok('④ 接管类用纯判定 moduleOff()', moduleOff('codex') === false && moduleOff('video') === false)
   } finally {
     if (old === undefined) delete process.env.META_CONFIG_FILE
     else process.env.META_CONFIG_FILE = old
@@ -125,7 +123,7 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
 {
   const files = fs.readdirSync(path.join(pluginRoot, 'src', 'apps')).filter(f => f.endsWith('.ts'))
   const gateCallers = files.filter(f => readText(path.join(pluginRoot, 'src', 'apps', f)).includes('moduleGateReply('))
-  ok('⑤ 非接管类 6 个 app 都接了闸门（build 随阿卡莎一并删除）', gateCallers.length === 6, gateCallers.join(','))
+  ok('⑤ 非接管类 5 个 app 都接了闸门（build 随阿卡莎、teamDamage 随队伍伤害一并删除）', gateCallers.length === 5, gateCallers.join(','))
   /*
    * 2026-10-15 用户定：视频名次改成后缀式、原 `#视频` / `#危战视频` 前缀式废除（video app 已删除），
    * 于是「榜单视频」模块开关的拦截点搬到榜单/危战两个 app 的后缀分发处

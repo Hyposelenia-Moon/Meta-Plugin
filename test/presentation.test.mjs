@@ -295,15 +295,15 @@ const fullBuild = {
   ok('浅色底层是 opt-in（只有 .page--soft 才铺）',
     baseCss.includes('.page--soft::before') && !/^\.page::before/m.test(baseCss))
   push('自有页铺元素底（page--elem；攻略页由 miao 侧元素底 + 自带元素类）',
-    ['dps/grade.html', 'dps/team-damage.html']
+    ['dps/grade.html']
       .filter(f => !readText(path.join(pluginRoot, 'resources', f)).includes('class="page page--elem"')), [])
   /*
    * 数据区两种排版并存（2026-10-15 用户定）：
-   *   · 练度 / 队伍伤害 → 共享 `.mx-*` 组件 + 深色玻璃（M1，向 miao 面板靠）
+   *   · 练度 → 共享 `.mx-*` 组件 + 深色玻璃（M1，向 miao 面板靠）
    *   · 攻略页 → **回到本插件迭代前的自绘版式**（`card` + `codex-row`，仍走元素底）
    */
   push('自有页的数据区用深色玻璃（.mx-content--glass）',
-    ['dps/grade.html', 'dps/team-damage.html']
+    ['dps/grade.html']
       .filter(f => !readText(path.join(pluginRoot, 'resources', f)).includes('mx-content--glass')), [])
   {
     const codex = readText(path.join(pluginRoot, 'resources', 'codex', 'codex.html'))

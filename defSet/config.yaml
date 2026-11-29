@@ -11,7 +11,7 @@ renderScale: ${meta_renderScale}
 
 # ---------- 模块开关（功能层：该模块的命令是否响应） ----------
 # true = 可用；false = 不响应
-#   非接管类（#DPS… / 练度 / 队伍伤害…）：回一条"已在配置中关闭"的提示
+#   非接管类（#DPS… / 练度…）：回一条"已在配置中关闭"的提示
 #   接管类（#胡桃攻略 / 帮助页）：本插件不认领，放行给 genshin「米游社攻略」/ Atlas
 # ⚠ 与 networkEnabled（只管查询类远程访问）正交：模块开着而联网关时，命令照常响应、只是不发远程请求
 modules:
@@ -20,8 +20,6 @@ modules:
   rank: ${meta_module_rank}
   raidTiers: ${meta_module_raidTiers}
   grade: ${meta_module_grade}
-  # 队伍伤害：默认关闭（用户 2026-10-15 定）
-  teamDamage: ${meta_module_teamDamage}
   video: ${meta_module_video}
   status: ${meta_module_status}
   admin: ${meta_module_admin}
@@ -66,7 +64,3 @@ gradeRuleOverrides: "${meta_gradeRuleOverrides}"
 
 # 面板三档阈值（唯一仍可调的练度项）：大毕业 / 毕业 / 小毕业（按面板目标平均达成度）
 gradePanelTiers: "${meta_gradePanelTiers}"
-
-# ---------- 队伍伤害 ----------
-# 内置序号轴已废除（改用录制轴文件），本键保留仅为旧配置可读、不生效
-teamDamageAxes: "${meta_teamDamageAxes}"

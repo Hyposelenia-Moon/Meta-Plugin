@@ -41,8 +41,7 @@ const TEMPLATE_VARS: Record<ScalarConfigKey, string> = {
   gradePanelTiers: 'meta_gradePanelTiers',
   gradeRankThresholds: 'meta_gradeRankThresholds',
   gradeRule: 'meta_gradeRule',
-  gradeRuleOverrides: 'meta_gradeRuleOverrides',
-  teamDamageAxes: 'meta_teamDamageAxes'
+  gradeRuleOverrides: 'meta_gradeRuleOverrides'
 }
 
 /**
@@ -50,12 +49,11 @@ const TEMPLATE_VARS: Record<ScalarConfigKey, string> = {
  *
  * 这些项对应的能力已被写死口径或命令废弃取代：
  *   - `gradeWeights` / `gradeRule` / `gradeRuleOverrides`：练度权重与规则改为按预设写死；
- *   - `gradeRankThresholds`：九档阈值写死；
- *   - `teamDamageAxes`：`#队伍伤害` 的内置序号轴已废除，改用录制轴文件。
+ *   - `gradeRankThresholds`：九档阈值写死。
  * 键仍保留在 `MetaConfig` 与 `defSet` 模板中，旧配置可读；表单不再展示，保存时按默认值写回。
  */
 export const HIDDEN_CONFIG_FIELDS: ScalarConfigKey[] = [
-  'gradeWeights', 'gradeRankThresholds', 'gradeRule', 'gradeRuleOverrides', 'teamDamageAxes'
+  'gradeWeights', 'gradeRankThresholds', 'gradeRule', 'gradeRuleOverrides'
 ]
 
 /**
@@ -135,7 +133,7 @@ export function supportGuoba (): Record<string, unknown> {
       link: 'https://github.com/Hyposelenia-Moon/Meta-Plugin',
       isV3: true,
       isV2: false,
-      description: '原神角色攻略 · DPS 排行 / 危战分档 · 练度查询 · 队伍伤害（队伍模拟内核）· 视频名次 / 状态页（9 个模块可逐项开关）',
+      description: '原神角色攻略 · DPS 排行 / 危战分档 · 练度查询 · 视频名次 / 状态页（8 个模块可逐项开关）',
       icon: 'mdi:book-open-variant',
       iconColor: '#4a9eff'
     },
@@ -167,16 +165,7 @@ export function supportGuoba (): Record<string, unknown> {
           label: '模块开关（功能层）',
           component: 'SOFT_GROUP_BEGIN'
         },
-        {
-          field: moduleField('teamDamage'),
-          label: `${MODULE_LABELS.teamDamage}（默认关闭）`,
-          helpMessage: MODULE_HELP.teamDamage.help,
-          bottomHelpMessage: MODULE_HELP.teamDamage.bottom,
-          component: 'Switch',
-          required: true,
-          componentProps: { defaultValue: defaultModules.teamDamage }
-        },
-        ...MODULE_KEYS.filter(key => key !== 'teamDamage').map(key => ({
+        ...MODULE_KEYS.map(key => ({
           field: moduleField(key),
           label: MODULE_LABELS[key],
           helpMessage: MODULE_HELP[key].help,

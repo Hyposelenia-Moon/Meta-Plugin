@@ -5,7 +5,7 @@
 
 ---
 
-## 1. miao-plugin —— 图鉴版式、字体与图标资源；面板数据与伤害计算
+## 1. miao-plugin —— 图鉴版式、字体与图标资源；面板数据
 
 - **用途**：
   1. `resources/codex/codex.html`（原神攻略页）**沿用 miao 的角色图鉴页版式与类名**，
@@ -42,12 +42,6 @@
   - **v3 P2 新增**（2026-10-14，本插件自研）：`src/modules/grade.ts`（纯函数评分器）、
     `src/model/MiaoProfile.ts`（miao 面板薄桥）、`src/apps/grade.ts`、`resources/dps/grade.html`、
     `test/{grade,level-query}.test.mjs`
-  - **v3 P3 新增**（2026-10-14，本插件自研）：`src/modules/teamDamage.ts`（金数估算 / 同阵容匹配）、
-    `src/model/MiaoProfile.ts` 的 `readTeamDamage`（复用 miao 的 `avatar.calcDmg`）、`src/apps/teamDamage.ts`、
-    `resources/dps/team-damage.html`、`test/team-damage.test.mjs`
-  - **v3 P4 新增**（2026-10-14，本插件自研）：`src/modules/rotation.ts`（简化轴与队伍 DPS）、
-    `src/modules/statPatch.ts`（可调节词条）、桥的"按词条临时重算"分支（重建 `ProfileDmg`，不写用户面板）、
-    `test/team-dps.test.mjs`
 
   - **复用 miao 的伤害引擎**：`models/ProfileDmg.js` + `resources/meta-gs/character/<名>/calc.js`
     （129 个角色），通过 `avatar.calcDmg({ enemyLv: 103, mode: 'profile' })` 调用；本插件不复制其规则文件
@@ -71,16 +65,9 @@
   随 `Mhydps-Plugin` 迁入（榜单 / 危战 / 状态页的 `@font-face` 依赖它们），故对 `*.ttf` 加了
   `!resources/common/font/*.ttf` 例外。若上游对这些字体文件有异议，删除后页面会回落系统字体，功能不受影响。
 
-## 6. gcsim（SimulationStandard）—— 命中帧与动作时长的数值来源
+## 6. 其他第三方
 
-- **用途**：`scripts/extract-gcsim-frames.mjs` 从**本机克隆的 gcsim 源码**抽取角色普通攻击的命中帧
-  （`attackHitmarks` / `attackReleases`）与动作收尾帧（`internal/frames` 的 `InitNormalCancelSlice` / `InitAbilSlice`），
-  生成 `data/team-sim/packs/` 的数据包。抽取只在构建期跑一次，产出是**数值**（帧号）；运行时既不依赖也不携带 gcsim 代码。
-- **来源版本**：`fcc117b31ce45010ded40e48e6adcc2676306015`（2026-10-30 快照）。源码不在本仓库内（`.gitignore` 排除 `out/`），
-  仓库里只留帧号与 `test/team-sim-geo-pack.test.mjs` 注释中的对照数字。
-- **许可**：gcsim 自 2026-09-19 起改为 AGPL-3.0-only（v2.47.2 及更早为 MIT）。本仓库不复制其实现，
-  只把公开帧数当事实数据引用；将来若要引入其算法或代码，必须重新评估 AGPL 的传染范围。
-- **边界**：倍率不取 gcsim（取 miao 天赋 10 级）；元素只对法器角色采用，附魔态一律按物理处理。
+- 本插件不引入其他第三方运行时代码；数值口径以 miao-plugin 的天赋/面板数据为准。
 
 ---
 
