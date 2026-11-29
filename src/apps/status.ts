@@ -1,7 +1,6 @@
 /**
  * `#meta状态` —— 缓存时间、条数、头像缓存与版本信息
  *
- * 合并自 `Mhydps-Plugin/apps/status.js`。图与文本回退共用 `buildData()` 一份数据。
  *
  * ⚠ 本文件只导出插件类：`src/index.ts` 的加载器取「模块首个导出」当插件类。
  */
@@ -88,8 +87,6 @@ interface StatusData {
   copyright: string
 }
 
-
-
 export class MetaStatus extends plugin {
   constructor () {
     super({
@@ -126,7 +123,6 @@ export class MetaStatus extends plugin {
       miaoOk = miaoRes.counts().character > 0
     } catch { /* miao 缺失时不报错 */ }
 
-    // 评分规则（2026-10-27：直接用 miao 面板激活的规则）：全局强制 / 逐角色覆盖
     const globalGradeRule = getGradeRule()
     const gradeOverrideCount = Object.keys(getGradeRuleOverrides()).length
     const gradeRuleText = (globalGradeRule === 'auto'

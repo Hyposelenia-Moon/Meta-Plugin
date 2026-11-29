@@ -17,8 +17,7 @@ import {
 } from '../components/constants.js'
 import { SUB_VIEW_TITLES, type CodexView, type SubViewTitle } from './subViews.js'
 
-/** 反查头部关键词（v1 只实现这两个） */
-export const REVERSE_HEADS = ['武器', '配队'] as const
+
 
 export interface SuffixQuery {
   /** 原始写法（未解析成标准名） */

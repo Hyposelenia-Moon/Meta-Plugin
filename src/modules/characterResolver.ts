@@ -50,6 +50,4 @@ export async function resolveCharacterMatch (keyword: string): Promise<Character
   })
 }
 
-export async function resolveCharacterName (keyword: string): Promise<string | null> {
-  return (await resolveCharacterMatch(keyword)).name
-}
+

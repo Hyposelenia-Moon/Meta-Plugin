@@ -27,7 +27,6 @@ export function isHelpCommand (msg: string): boolean {
 }
 
 /**
- * 总帮助入口 `#meta` / `#Meta帮助`（2026-10-14：帮助改成两小一大）
  *
  * `#攻略帮助`（含 `#攻略` / `#攻略说明`）= 攻略 + 提升指南；`#DPS帮助` = 伤害 + 榜单 + 状态。
  */
@@ -53,7 +52,6 @@ export const COPYRIGHT = 'Data from miao-plugin · Created By TRSS-yunzai & Meta
  * ⚠ 负向断言 `(?!.*设置默认攻略)` 必须保留：`#设置默认攻略3` 也以「攻略3」结尾，
  *   否则会被这条正则吞掉，导致 genshin 的设置命令失效（设计文档 §5.2 / §12）。
  *
- * `面板图N`（2026-10-17 加）：指定图库里的第 N 张立绘，写法与 `#练度查询 胡桃 面板图3` 一致
  * （可带空格也可不带）。与 `#胡桃攻略2` 的套数标记可同时出现。
  */
 export const CODEX_SUFFIX_RULE = /^#(更新)?(?!.*设置默认攻略)([^#\s]\S*?)(?:攻略|指南)([1-9]\d*)?(?:\s+(?!面板图)([^#]+?))?(?:\s*面板图([1-9]\d*))?$/
@@ -87,10 +85,7 @@ export function isCodexSuffix (msg: string): boolean {
   return CODEX_SUFFIX_RULE.test(text)
 }
 
-/** 是否前缀式（`#攻略 …`） */
-export function isCodexArg (msg: string): boolean {
-  return CODEX_ARG_RULE.test(String(msg ?? ''))
-}
+
 
 /** 是否列表 / 状态（`#攻略列表` / `#攻略状态`） */
 export function isCodexMeta (msg: string): boolean {
@@ -112,7 +107,6 @@ export function isCodexCommand (msg: string): boolean {
  *  Mhydps-Plugin 合并（设计文档 §7 / §14.6）
  *
  *  这一节是从 `Mhydps-Plugin/components/constants.js` 原样端口化的常量与纯函数，
- *  以及原先散在各 `apps/*.js` 里的 `#DPS…` 命令正则（集中到一处便于做路由等价套件）。
  *  改动规则：**值必须与合并前逐字一致** —— `test/constants-parity.test.mjs` 用冻结快照守着。
  * ============================================================ */
 
@@ -140,7 +134,6 @@ export const SITE_REFERER = `${SITE_ORIGIN}/`
 export const SITE_USER_AGENT = 'MHYDPS-CN/1.0'
 
 /**
- * 站点请求用的浏览器 UA（2026-10-16 实测：MHYDPS-CN/1.0 会被 mhydps 直接 403，
  * 换浏览器 UA + Referer 后正常 200）。请求头统一用它；SITE_USER_AGENT 保留给兼容/测试引用。
  */
 export const BROWSER_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
@@ -247,7 +240,6 @@ export const ENKA_PROP_CN: Record<string, string> = {  FIGHT_PROP_HP: '生命值
 }
 
 /**
- * 属性**短键** → 中文（2026-10-15 真机反馈：练度页主词条显示成了 `hp`）
  *
  * miao 的圣遗物明细里 `main.key` 有时是短键（`hp` / `cpct` …）而不是 `FIGHT_PROP_*`，
  * 而 `main.title` 在部分角色/数据缺失时是空的，于是 `artisRowsOf()` 一路兜底到原始键，
@@ -286,7 +278,6 @@ export const STAT_KEY_CN: Record<string, string> = {
  *
  * | 功能 | 命令 | 原命令 |
  * |---|---|---|
- * | DPS 查询（含角色档位视图） | `#DPS`（2026-10-27 起不再接受 `榜` 后缀） | 合并 `#DPS` + `#DPS 胡桃` |
  * | 视频名次 | `#DPS … 视频N` / `#危战 … n6\|n7 视频N`（**后缀式**） | 原 `#视频` / `#危战视频`（已废除） |
  * | 危战分档 | `#危战 <筛选> n6\|n7` | `#危战`（已废除） |
  * | 插件状态 | `#meta状态` | `#meta状态` |
@@ -317,7 +308,6 @@ export const RULES = {
    */
   /*
    * 档位必须是**独立词**：`n6` / `6` / `6档` 且**前面是空白或开头**、**后面不是数字**。
-   * 2026-10-17 复审修复：旧版 `(?:n|N)?([67])(?:档)?` 前面没有任何边界约束，于是
    *   `#危战 矮灵 视频6` → 把 `视频6` 的末位当档位（本应"请选档"）；
    *   `#危战 胡桃 金:16` → 把 `16` 的 `6` 当档位（本应"请选档"）。
    * 现在 `(?:^|\s)` + `(?!\d)` 双保险，`视频N` 仍走第 3 组。

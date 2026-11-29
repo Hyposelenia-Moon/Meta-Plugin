@@ -5,7 +5,6 @@
  * 集中处理四态、证据号、来源条与计分覆盖。业务口径（三维权重、九档、毕业档）**一律不在这里重算**。
  *
  * 为什么单独一层（现场核对 §三）：
- *   - 旧实现把"攻略缺该项"和"数据没取到"都写成 `pct:0`，页面看不出区别 → 这里用
  *     `AssessmentState`（met/below/unscored/unknown）+ `reason` 分开，`pct:null` 时模板不画填充条；
  *   - 建议与对比行过去只能靠中文名关联 → 这里用**稳定键**（`talent:A` / `artifact:main:时之沙` …）
  *     绑定，并把稳定键映射成当页的 `E01` 呈现号；
@@ -273,9 +272,7 @@ export function buildDims (dims: GradeDim[]): GradeDimView[] {
       reasonText: d.reason ? REASON_TEXT[d.reason] : undefined,
       ratio: d.ratio,
       pct,
-      // 不计分 / 未知都不显示百分数（旧实现显示 0%，等于把缺项说成"一点没做"）；
       // 数值列写"—"，状态由状态章表达（颜色 + 图形 + 中文三通道）；
-      // 2026-11-02：百分比保留一位小数，整数不带小数
       pctText: pctTextOfRatio(d.ratio) ?? '—',
       weight: d.weight,
       weightText: d.weight > 0 ? `${Math.round(d.weight * 100)}%` : '—',
@@ -288,7 +285,6 @@ export function buildDims (dims: GradeDim[]): GradeDimView[] {
  * 证据行：按传入顺序编号 `E01…`，稳定键保持原样
  *
  * 参考行（`scored === false`）单独返回 —— 规格要求"参考项即使有差距也不计分"，
- * 而且**未知行不能被过滤掉**（旧实现把缺主词条的行丢掉了，页面还可能显示"全部达标"）。
  */
 export function buildEvidence (rows: CompareRow[]): { evidence: EvidenceRow[], references: EvidenceRow[] } {
   const evidence: EvidenceRow[] = []
@@ -314,7 +310,6 @@ export function buildEvidence (rows: CompareRow[]): { evidence: EvidenceRow[], r
     }
     if (scored) {
       // E 号是**本页呈现号**：只发给需要关注的行（未达标 / 未知），达标行压成摘要行，
-      // 这样编号连续（E01、E02…），建议引用不会出现"跳号"（2026-10-15 本地渲染发现）。
       if (state !== 'met') {
         item.eid = `E${String(evidence.filter(e => e.eid).length + 1).padStart(2, '0')}`
       }
@@ -419,7 +414,6 @@ export function buildPresentation (input: {
     evidence
   )
   /*
-   * 2026-10-30 页面精简：04 未达标项与 06 提升建议合并为「建议 + 当前→目标证据」。
    * 以建议为主序（优先级不变），证据只作小字，不再展示 E01 这类页内编号。
    */
   const rowById = new Map((input.result.rows || []).map(row => [String(row.id || ''), row]))
@@ -518,7 +512,6 @@ export interface GuideItemView {
 export interface GuideRowView {
   label: string
   /**
-   * 长标签的分行（2026-10-15 审核意见 4.4：超长标签独占一行/按语义边界换行，**不**全局加宽标签列）
    *
    * 只在标签"太长"时给出（> 6 个字符），按 `/` 这类语义分隔符切开；不切就只给一段。
    */
@@ -557,7 +550,6 @@ export interface CodexMeta {
 }
 
 /**
- * 整值占位符识别（2026-10-15 审核意见 4.4；2026-10-17 扩到「带单位 / 前缀」的写法）
  *
  * 数据里确实存在 `100级提升: ___%` 这类**未填写的占位值**，页面原样显示会像"有内容但坏掉"。
  * 认这几种形态：
@@ -644,10 +636,8 @@ export function labelToneOf (label: string): LabelTone {
 
 /** 面板格文本 `暴击率：80-90%` → `{ k: '暴击率', v: '80-90%' }`；没有冒号时 k 留空、v 原样 */
 /**
- * `属性：数值` → 三瓣（2026-10-17 复审修复 #10）
  *
  * 攻略里的面板行有**方向前缀**：`辅助：暴击率：70%` / `输出：暴击率：90%`。
- * 旧实现只按**第一个**冒号切 → `k = 辅助`、`v = 暴击率：70%`：方向是出现了，但属性名和数值被挤在
  * 同一格里、两种方向的两行看起来只是"标签不同"，读不出"这是辅助档 / 输出档"。
  * 两个及以上冒号时按 **方向 : 属性 : 数值** 切；只有一个冒号时维持 `属性 : 数值`。
  */
@@ -683,7 +673,6 @@ export function labelLinesOf (label: string): string[] {
  * 圣遗物套装表述（纯函数，2026-10-15 用户定；2026-10-17 从 `apps/grade.ts` 提成共享）
  *
  * 规则：**只写 4 件套 / 2+2 / 2 件套；凑不出套装加成就写「散件」，不列单件散件**。
- * （曾经写成 `魔女×4 + 乐团×1` 会把单件散件也列出来。）
  *
  * @param sets 每套的**展示名**与件数（名一律由调用方给中文；按入参顺序做稳定排序，排名相同的保序）
  */
@@ -746,8 +735,6 @@ export function buildCodexPresentation (view: {
           const member = asRecord(m)
           const name = String(member.name ?? '')
           /*
-           * 2026-10-18 核对修复（#9 残留）：多选槽的候选写在名字里（`莫娜 / 沃雅妮莎`），
-           * 旧实现只当一整个名字 → 模板只画得到首选头像、其余候选直接消失。
            * 这里拆成 `alts`，模板逐个渲染（有图标画头像、没图标画名字）。
            */
           const existing = (member as { alts?: Array<{ name: string, icon?: string }> }).alts

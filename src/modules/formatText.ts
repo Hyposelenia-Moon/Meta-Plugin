@@ -1,5 +1,4 @@
 /**
- * formatText — 渲染失败时的纯文本回退（合并自 `Mhydps-Plugin/modules/formatText.js`）
  *
  * 出图链路依赖浏览器（框架 puppeteer 后端），在没装浏览器的机器上会失败；
  * 此时用这里拼的文字版把同样的信息发出去，保证命令在降级环境下可用。
@@ -29,7 +28,6 @@ export interface ViewRow {
   /**
    * 配队成员（`teamView.memberViews` 的产物，含命座与本地立绘 id）
    *
-   * ⚠ 原先只写了 `{ name, cText }`，与运行时不符：模板一直用着 `avatar` / `constellation`；
    *    P1 的文本回退也要用 `constellation`，故补全为 `MemberView`。
    */
   chars: MemberView[]

@@ -167,7 +167,6 @@ export class MetaCodex extends plugin {
       /*
        * 立绘：**图库优先**，#xx攻略 面板图N 指定了序号就取该张（练度页同口径）。
        * 未指定时：随机取一张「不小于默认立绘」的图；`ratio` 是默认立绘的宽高比，
-       * 模板拿它给取景窗定高、模糊层铺满、主体层按白边裁剪后摆进去（2026-10-17 改版）。
        * 攻略页与账号无关，只走普通层（不碰 `super-character` 彩蛋层）。
        */
       const hero = pickPagePortrait(view.name, { index: panelIndex ?? undefined, renderScale: getRenderScale() })

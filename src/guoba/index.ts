@@ -5,10 +5,8 @@
  * `meta_proxy` / `meta_dpsTimeoutMs` / `meta_dpsCacheTtlMinutes` / `meta_dpsPageSize` / `meta_dpsAvatarEnabled` /
  * `meta_module_<模块键>` × 10（模块开关：配置文件里是嵌套的 `modules:`，表单按模块逐项）
  *
- * 界面分组（2026-11-02 更新）：
  *   「模块开关」（功能层：命令是否响应）→「数据源与联网」（查询联网层 + mhydps.cn 数据源）
  *   →「练度评分」（只保留仍可调的面板三档）。练度权重 / 维度达标线 / 九档阈值 / 圣遗物评分曲线已写死，
- *   对应的旧配置键从面板移除（见 `HIDDEN_CONFIG_FIELDS`），但键仍保留在配置与模板中供旧版本读取。
  *
  * 沿用 Mhydps-Plugin 的三条约定：
  *   1. 字段名 → 模板变量名的映射集中在 `TEMPLATE_VARS`（用 `Record<keyof MetaConfig, string>` 让 tsc 保证不漏键）；
@@ -43,7 +41,6 @@ const TEMPLATE_VARS: Record<ScalarConfigKey, string> = {
 }
 
 /**
- * 已从锅巴面板移除的配置键（2026-11-02）
  *
  * 这些项对应的能力已被写死口径或命令废弃取代：
  *   - `gradeRule` / `gradeRuleOverrides`：练度规则改为跟随 miao 面板与预设写死。

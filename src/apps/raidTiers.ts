@@ -1,5 +1,4 @@
 /**
- * `#危战` —— 幽境危战 n6 / n7 分档（v3 P1 新入口；2026-10-15 改为**显式选档**）
  *
  * 例：`#危战 矮灵 n7` / `#危战 7.1 n6` / `#危战 胡桃 n6`
  *
@@ -86,7 +85,6 @@ export class MetaRaidTiers extends plugin {
   async handleRaidTiers (e: YunzaiEvent): Promise<boolean> {
     if (await moduleGateReply('raidTiers', e)) return true
     /*
-     * 2026-10-28 复审：**来源不明 + 隔离后仍有多档冲突**时不出图。
      * 没有自身 message 段时，`e.msg` 可能同时含用户的档位与引用里的档位
      * （引用「请用 n6」+ 自己发 `#危战 矮灵 n7`）。有换行/输出指纹边界时 `isolatedText()` 能剥掉引用块；
      * 只剩 `n7 … n6` 这类无法归因的 inline 文本时，直接提示重发，不猜。
@@ -167,13 +165,10 @@ export class MetaRaidTiers extends plugin {
   async handlePickTier (e: YunzaiEvent): Promise<boolean> {
     if (await moduleGateReply('raidTiers', e)) return true
     /*
-     * 2026-10-18 复审 R4（prompt 路径）：净化后的命令里若**已经带了档位**，直接按档位出图，
      * 不要反过来提示"重新选档"（引用整条榜单后落到兜底规则时就是这样被吞掉档位的）。
      *
-     * 2026-10-27 复审 R4：判断要用**隔离后的全文**（own 缺失时靠 `isolatedText()`），
      * 否则"自身 `#危战 矮灵 n7` + 引用整条榜单"这条路径永远只会提示选档。
      *
-     * 2026-10-28 复审：与 `handleRaidTiers` 同一道多档闸门 —— 隔离后仍有 `n7 … n6` 时提示重发，不猜。
      */
     const own = ownTextOf(e).trim()
     const full = own || (await isolatedText(e)) || String(e.msg)

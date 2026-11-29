@@ -60,15 +60,7 @@ export interface DisplaySection {
   [key: string]: unknown
 }
 
-/** `normalizeGuideSections` 的可选参数 */
-export interface NormalizeGuideOptions {
-  /** 免费/无内容模块的提示（`free: ['talents','panels']`） */
-  free?: string[]
-  /** 本角色的专武表 `{ 专武, 实际 }` */
-  signature?: Record<string, unknown> | null
-  /** 全局武器标签表 `{ 活动: [...] }` */
-  weaponTags?: Record<string, unknown> | null
-}
+
 
 // @ts-expect-error 维护者区是 ESM JS，没有类型声明（下面用窄类型断言后导出）
 import { buildV2Sections as rawBuildV2Sections } from '../../scripts/lib/v2-sections.mjs'

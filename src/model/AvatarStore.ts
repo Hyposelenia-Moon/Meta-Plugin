@@ -1,5 +1,4 @@
 /**
- * AvatarStore — 角色立绘缓存（合并自 `Mhydps-Plugin/model/AvatarStore.js`）
  *
  * 站点自托管角色立绘：`https://www.mhydps.cn/charactor/<character_id>.webp`（实测约 30 KB/张）。
  * 渲染成图时浏览器只在本地找图，所以这里负责把用到的立绘按需抓到 **`out/avatar/`** 下。

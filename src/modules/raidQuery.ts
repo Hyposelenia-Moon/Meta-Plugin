@@ -1,5 +1,4 @@
 /**
- * raidQuery — 危战榜单查询（合并自 `Mhydps-Plugin/modules/raidQuery.js`，行为逐字等价）
  *
  * 数据口径（来自站点 `/api/teams2` 全量记录）：
  *   speed   通关耗时（秒）

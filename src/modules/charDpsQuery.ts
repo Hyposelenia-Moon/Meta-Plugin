@@ -89,7 +89,6 @@ export function costRangeOf (bucket: number): { min: number, max: number, label:
 }
 
 /**
- * 该档默认取几条（2026-10-17 实测后定稿，群内更需要中低金）：
  *   档 0…3（≤16 金）→ 6 条；档 4（17-20 金）→ 5 条；档 5…6（21-28 金）与合并档 → 4 条。
  */
 export function perTierOf (bucket: number): number {
@@ -175,7 +174,6 @@ const TIER_RULE_TEXT = `${MERGED_TIER_MIN} 金以上合并为 ${MERGED_TIER_MIN}
   `≤16 金每档 ${PER_TIER_LOW} 条、17-20 金 ${PER_TIER_MID} 条、21 金以上 ${PER_TIER_HIGH} 条`
 
 /**
- * 把已筛选的记录按金档分组、每档取前 N 条并补立绘（2026-10-27 从 `queryCharDps` 提出，供全库页复用）
  */
 async function buildTierView (
   filtered: TeamRecord[],

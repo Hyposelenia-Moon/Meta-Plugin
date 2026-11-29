@@ -37,7 +37,6 @@ export const COMPREHENSIVE_MET_RATIO = 0.95
  */
 export const DIM_MET_FLOORS = { artifact: 0.95, panel: 0.95, weapon: 0.9, talent: 1 } as const
 
-
 /**
  * 圣遗物：套装占 30%，词条评分占 70%
  *
@@ -95,7 +94,6 @@ export const MIAO_MARK_SCORE: Record<string, number> = {
 }
 
 /* ------------------------------------------------------------------ *
- * 评分规则（2026-10-27：直接使用 miao 面板激活的评分规则）
  * ------------------------------------------------------------------ */
 
 /** 综合维度的四个独立分量（词条 / 套装 / 主词条 / 面板） */
@@ -112,7 +110,6 @@ export type RuleName = 'dps' | 'subdps' | 'support'
  *
  * 规则是**纯数据**：`weights` 决定参与加权的分量，`floors` 决定达标下限。
  *
- * 2026-10-27：角色用哪套预设**不再由本插件维护** —— 直接读 miao 面板当前激活的评分规则
  * （`getArtisMark(true).charWeight`，来源 `artis_user.js` > `artis.js` > `usefulAttr` 默认表），
  * 按「输出向权重占比」自动分档，见 `deriveRuleFromCharWeight()` / `resolveGradeRule()`。
  */
@@ -142,7 +139,6 @@ export function isRuleName (value: unknown): value is RuleName {
 }
 
 /**
- * 归一配置里的规则写法（2026-10-27：只接受预设名）
  *
  * 内联规则对象随 `data/gi/_grade-rules.json` 一起移除 —— 口径唯一来源改为 miao 面板的激活规则，
  * 本插件只保留「全局强制」与「逐角色覆盖」两个逃生阀。
@@ -302,7 +298,6 @@ export interface PanelTarget {
   /**
    * 方向（攻略行标签：`输出向` / `辅助向` / 空）
    *
-   * 2026-10-15 审核意见 4.3：原实现把方向丢了，于是"输出向 生命值 35000"和"辅助向 生命值 35000"
    * 变成两条同名目标（页面参考区重复）。方向是**筛选目标的一部分**，必须随目标一起保留。
    */
   groups: string[]
@@ -375,7 +370,6 @@ export function parseCondMark (raw: unknown): CondMark {
 /**
  * 条件是否满足（没有命座门槛即视为满足；无法判定的条件不做惩罚）
  *
- * 2026-11-02：除命座门槛外，面板目标上的「非XX」备注也参与判定 ——
  * 当前装备命中该词时目标不适用（例：茜特菈莉「元素精通 800（非讨龙）」带讨龙英杰谭时不计分）。
  * 只认「非X」这一种写法；匹配用包含，`非专武` 这类匹配不到具体武器名的备注不会误杀。
  */
@@ -477,7 +471,6 @@ export function matchesGuideName (name: string, list: readonly string[]): boolea
  *
  * @param guide 原始攻略数据（可选）：带 `v2.artifacts` 时**按结构化 `kind` 分桶**，
  *              没有才退回按显示标签（推荐/可选）判定 —— 自定义标签（如「月结晶/月感电」「月绽放」）
- *              只有结构化路径认得（2026-10-15 外部复核第 3 项发现）。
  */
 export function extractTargets (view: CodexLikeView, charName = '', guide?: GuideSourceShape | null): GuideTargets {
   const targets: GuideTargets = {
@@ -525,7 +518,6 @@ export function extractTargets (view: CodexLikeView, charName = '', guide?: Guid
        */
       const cond = parseCondMark(valuePart)
       /*
-       * 去重规则（2026-10-15 审核意见 4.3）：
        *   - **同方向**里完全相同的目标只留一条；
        *   - **跨方向**同名同值（哥伦比娅「输出向/辅助向」都写 生命值 35000）合并成一条，
        *     方向记进 `groups`，页面显示"输出/辅助"联合标签 —— 而不是按属性名一刀切去重。
@@ -619,7 +611,6 @@ export function extractTargets (view: CodexLikeView, charName = '', guide?: Guid
         if (sets.length && ['preferred', 'optional', 'transition', ''].includes(kind)) {
           const bucket = kind === 'preferred' || kind === '' ? targets.artifact.recommend : targets.artifact.optional
           /*
-           * 2026-10-18 复审 R1 + 2026-10-27 复审 R1：
            * `sep` 里的 `+` 表示**组合**、`/` / `>` 表示**备选**，真实数据会混在同一行：
            *   优菈：`苍白之火 / 2染血 + 2攻击`（4 件套 或 2+2）
            *   妮露：`2生命 + 2生命 + 教官`（前两项是效果型 2+2，教官是另一种搭配）
@@ -696,7 +687,6 @@ export function extractTargets (view: CodexLikeView, charName = '', guide?: Guid
   }
 
   /*
-   * 兜底分档（2026-10-27）：读 `meta.定位` + 已解析的面板/主词条。
    * 真正生效的口径来自 miao 面板当前激活的评分规则（`charWeight`），
    * 这里只在拿不到 miao 规则时被 `resolveGradeRule()` 取用。
    */
@@ -746,7 +736,6 @@ export interface BuildSnapshot {
   /**
    * 「数据到底有没有取到」的标记（2026-10-15 UI 重构契约）
    *
-   * 旧实现把"没读到"与"真实的 0"混在一起（武器缺失给 0 分、天赋缺失当 0 级），
    * 展示层无法区分"未达标"和"未知"。取数层把这三个标记显式带出来，四态才立得住。
    */
   hasWeapon?: boolean
@@ -830,7 +819,6 @@ export interface GradeResult {
   /**
    * 有没有**任何**维度可评（2026-10-15 契约）
    *
-   * 全部维度都不可评时，`total`/`rank` 没有意义（旧实现回落 0 分、仍给字母档），
    * 展示层据此显示"无法评估 / —"并隐藏总分，而不是画一个 0 分 D 档。
    */
   assessable: boolean
@@ -856,7 +844,6 @@ const num = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
  * 所以这里**不看面板数值**（面板只作参考展示），只看 miao 的圣遗物评分与套装是否穿对。
  */
 /**
- * 通用套装判定（2026-10-18：计分 / 对比行 / 建议三处共用）
  *
  * @param specs   攻略条目（`炽烈的炎之魔女` / `2如雷 + 2宗室` / `2精通+2精通`）
  * @param counts  当前配装的「套装名 → 件数」
@@ -967,7 +954,6 @@ const partNull = (key: PartKey, reason: AssessmentReason, detail: string): PartS
 })
 
 /**
- * 套装分（沿用 2026-10-18 的 spec 判定：4 件套 / 2+2 / 效果型）
  *
  * 与「词条评分」完全独立：这里只看穿了什么套装，不看副词条质量。
  */
@@ -1104,7 +1090,6 @@ function scoreWeapon (targets: GuideTargets, build: BuildSnapshot): GradeDim {
   const all = [...targets.weapon.recommend, ...targets.weapon.optional, ...targets.weapon.transition, ...weaponSpecial]
   if (!all.length) return { key: 'weapon', label, ratio: null, weight: 0, detail: '该角色攻略没有武器目标', state: 'unscored', reason: 'target-missing' }
   const name = String(build.weapon?.name || '')
-  // 没读到武器是**数据缺失**，不是"用的是差武器"（旧实现给 0 分，页面显示成未达标 0%）
   if (!name) return { key: 'weapon', label, ratio: null, weight: 0, detail: '未读取到武器', state: 'unknown', reason: 'data-missing' }
 
   /*
@@ -1140,7 +1125,6 @@ function scoreWeapon (targets: GuideTargets, build: BuildSnapshot): GradeDim {
 function scoreTalent (targets: GuideTargets, build: BuildSnapshot): GradeDim {
   const label = '天赋'
   if (!targets.talent.length) return { key: 'talent', label, ratio: null, weight: 0, detail: '该角色攻略没有天赋目标', state: 'unscored', reason: 'target-missing' }
-  // 天赋一个都没读到 → 数据缺失（旧实现把 `Number(..)||0` 当 0 级，页面显示成未达标）
   if (build.hasTalent === false) {
     return { key: 'talent', label, ratio: null, weight: 0, detail: '未读取到天赋等级', state: 'unknown', reason: 'data-missing' }
   }
@@ -1190,7 +1174,6 @@ function scoreTalent (targets: GuideTargets, build: BuildSnapshot): GradeDim {
 /**
  * 毕业档（大毕业 / 毕业 / 小毕业 / 未毕业）
  *
- * 2026-10-15 起按**综合（圣遗物词条）分**判定 —— 面板目标不再计分，也就不能拿它当门槛；
  * 等级门槛保留（未达攻略「建议等级」时最高「小毕业」）。
  */
 export function panelTierOf (
@@ -1231,7 +1214,6 @@ export function rankOf (total: number, thresholds = DEFAULT_RANK_THRESHOLDS): st
  */
 /** 预设目标已隔离：所有适用面板目标参与，不跨方向择优。 */
 /**
- * 四维评测（2026-11-29 P3a：从 `gradePresetBuild()` 抽出，供展示层与后续引擎共用）
  *
  * 只做「攻略目标 vs 当前配装」的判定：维度比例 / 状态 / 详情 / `unscored` 降级与等级判定都在这里，
  * 不计算总分、不生成对比行与建议 —— 这些仍由调用方负责。语义与抽取前逐字一致。
@@ -1419,7 +1401,6 @@ export function buildCompareRows (targets: GuideTargets, build: BuildSnapshot, o
     const name = String(build.weapon?.name || '—')
     /*
      * 档位判定（2026-10-16 用户口径）：**推荐 ∪ 可选 = 达标**，只有**过渡**才是未达标。
-     * 旧实现把"可选"也写成 `warn`，导致装备可选档武器时被列进"未达标项"。
      */
     const bucket = (matchesGuideName(name, targets.weapon.recommend) || matchesGuideName(name, targets.weapon.optional))
       ? 'ok'
@@ -1491,7 +1472,6 @@ export function buildCompareRows (targets: GuideTargets, build: BuildSnapshot, o
     })
   }
 
-  // 天赋（2026-11-02：对比行与打分同源，取**原始等级**——命座 +3 不参与达标判断）
   for (const t of targets.talent) {
     const actual = Number((build.talentOriginal ?? build.talent)?.[t.key]) || 0
     push({
@@ -1510,7 +1490,6 @@ export function buildCompareRows (targets: GuideTargets, build: BuildSnapshot, o
    */
 
   /*
-   * 面板（2026-10-25：**由规则决定是否计分**）
    *
    * `dps` 权重里没有 panel → 只作参考（`info`，与 2026-10-15 口径一致）；
    * `subdps` / `support` / 自定义规则含 panel → 计入未达标项（多方向角色只算选中的方向）。
@@ -1525,7 +1504,6 @@ export function buildCompareRows (targets: GuideTargets, build: BuildSnapshot, o
     const dirs = t.groups.length ? t.groups : ['参考']
     const inDirection = parts.panelDirection.length === 0 || dirs.some(d => parts.panelDirection.includes(d))
     /*
-     * 2026-10-27 复审（新 P2）：**命座条件不满足的目标不参与计分，也不能当作未达标证据**。
      * 计分侧用 `condSatisfied()` 过滤过（见 `panelAssessment`），这里必须复用同一判定，
      * 否则 C0 玩家会被要求达成「充能 185%（满命）」——维度已 met、差在哪却列一条不适用的 warn。
      * 不适用的目标保留条件标注、降级为参考行（`info`）。

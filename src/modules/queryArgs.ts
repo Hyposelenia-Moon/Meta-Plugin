@@ -1,5 +1,4 @@
 /**
- * queryArgs — 命令参数解析（合并自 `Mhydps-Plugin/modules/queryArgs.js`，行为逐字等价）
  *
  * 两种写法都支持，方便群友随手打：
  *   显式键值：`#DPS 角色:胡桃 金:12 标签:宏 页:2 绿玩 主C`
@@ -161,7 +160,6 @@ export function parseRankArgs (text: unknown): RankArgs {
       continue
     }
 
-    // `薇斯纳4金`：角色名和金数贴在一起时也要拆开（2026-10-30 现场）
     const attached = splitAttachedCost(token)
     if (attached && !args.char) {
       args.char = attached.char
@@ -170,7 +168,6 @@ export function parseRankArgs (text: unknown): RankArgs {
       continue
     }
 
-    // 总榜模式（2026-10-27）：`#DPS 总榜` / `#DPS 总榜 12金` / `#DPS 总榜 胡桃`
     if (/^(?:总榜|全部榜单)$/.test(token)) {
       args.all = true
       continue
@@ -179,7 +176,6 @@ export function parseRankArgs (text: unknown): RankArgs {
     /*
      * 剩余 token：第一个当角色名，其余当**裸词**（常含点号/字母，如 总伤杯S3.N）
      *
-     * ⚠ 裸词与显式 `标签:X` **分开存**（2026-10-15 审核意见 2.3/2.4）：引号 / 粘贴机器人上一条回复时，
      *    那段文字会跟着进 `e.msg`；两类来源的可信度不同 —— 显式条件原样筛选（不放宽），
      *    裸词先与数据集核对（不可核实时不参与筛选）。最终由 `rankQuery.resolveTags()` 统一解析。
      */

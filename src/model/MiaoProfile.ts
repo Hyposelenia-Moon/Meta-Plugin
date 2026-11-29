@@ -63,7 +63,6 @@ async function miaoModels (): Promise<Record<string, any>> {
   return (mod?.default && typeof mod.default === 'object') ? { ...mod.default, ...mod } : mod
 }
 
-
 /**
  * 面板 8 行的显示文本 —— **照抄 miao `apps/profile/ProfileDetail.js:216-242`**
  *
@@ -190,7 +189,6 @@ function nativeKeyTitles (models: Record<string, any>): Record<string, string> {
  * 读圣遗物明细：`Avatar.getArtisDetail()` / `artis.getDetail()` 返回**按部位 1..5 索引的对象**
  *
  * ⚠ 不要把 `avatar.artis` 当数组 —— 它是 miao 的 `Artis` 实例，`Array.isArray` 永远为假，
- *    会把完整明细误判成"没有明细"，进而退化成"只有套装名"（2026-10-15 外部复核第 1 项发现）。
  */
 export function artisDetailOf (avatar: Record<string, any> | null | undefined): Record<string, any> {
   if (!avatar) return {}
@@ -236,7 +234,6 @@ export function artisRowsOf (avatar: Record<string, any> | null | undefined, tit
  * 只有套装信息时（`mysPanel` 简版）→ 按 `Artis.sets` 的**件数**展开
  *
  * ⚠ `sets` 是 `{ 套装名: 2|4 }`（miao 自己的统计，4 件以上记 4）；`names` 是去重后的套装名，
- *    用它计件会把 2+2 当成 5 件不同套装（2026-10-15 外部复核第 1 项发现）。
  */
 export function setRowsOf (avatar: Record<string, any> | null | undefined): BuildArtifact[] {
   try {
@@ -295,7 +292,6 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
     //   把 e 设成了 `{ uid }` 这个普通对象 —— 它没有 `runtime`，miao `MysApi.init` 的首个判断
     //   `if (!e.runtime) return false` 会立即返回 false，随后 `ProfileReq.requestProfile` 抛
     //   `mys.getCharacter is not a function`（米游社通道必然 1ms 失败）；它也没有 `reply`，
-    //   慢请求（>2s）时 miao 的定时器会抛 `this.e.reply is not a function`（2026-10-15 定位）
     if (player) (player as any).e = e
     if (!player) return { ok: false, error: `无法载入玩家 ${resolved.uid}` }
 
@@ -316,7 +312,6 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
      *
      * ⚠ 完整性**只看目标角色**：`player.hasProfile` 是"账号里任意角色有面板"，
      *    拿它当成功条件会让"其他角色有面板 + 米游社这次失败"提前收工，跳过能补齐目标的通道
-     *    （2026-10-15 外部复核第 2 项发现）。
      */
     const targetState = (): { avatar: Record<string, any> | null, rows: BuildArtifact[], attrOk: boolean, complete: boolean } => {
       const av = (player.getAvatar?.(char.id) as Record<string, any> | null) ?? null
@@ -335,7 +330,6 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
       // miao 的三条刷新通道；**每试一条就重读目标并检查完整性**，只有拿到完整面板才算成功
       // 与 miao 的「米游社面板更新」同款：`refreshProfile(2, true)`（force=2 + fromMys=true）
       // 是 miao `ProfileList.refreshMys` 走的调用；`refresh({profile:true})` 是它的兜底
-      // ⚠ 联网总开关：关闭时**不发任何远程请求**，只用本地缓存（2026-10-15 外部复核第 5 项发现）
       if (!networkOn) {
         notes.push(`${reason} → ${QUERY_NETWORK_OFF_HINT}：只读本地缓存，未发起远程刷新`)
         return
@@ -463,7 +457,6 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
       elem: String(char.elem || ''),
       /*
        * 「数据到底有没有取到」（2026-10-15 UI 重构契约）：
-       *   武器 / 天赋 / miao 词条评分三者缺失时，旧实现会各写 0 值，页面把它们显示成"未达标"。
        *   这里如实标出取没取到，展示层才能区分「未达标」与「未知」。
        */
       hasWeapon: !!profile.weapon?.name,

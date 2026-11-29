@@ -343,7 +343,6 @@ export function fitsRenderSize (size: ImageSize | null, crop: PortraitCrop, card
 /**
  * 文件名里这些词表示「画布被挪过 / 补过白边」
  *
- * 2026-10-17 实测：图库里 `…_偏移.webp`、`…_右移.webp`、`…_翻转偏移.webp` 这类图左右边缘是纯白，
  * 抽中就会出现一条白带（胡桃 21 张里 10 张命中）。纯 JS 零依赖解不了 WebP 像素，
  * 所以用**作者自己的标注**做启发式：命中即跳过。
  */
@@ -496,7 +495,6 @@ export function portraitCropOf (file: string, listFile?: string, baselineFile?: 
 /**
  * 「主体层」在卡片里的定位（百分比字符串，直接写进 inline style）
  *
- * 目标（2026-10-17 定稿）：把**裁掉白边后的那块**按 **cover 放大铺满**卡片（最长边先满、溢出裁掉），\n * 并在取景窗里**居中**；contain 只作为兜底/调试选项保留。
  * 单位换算：以卡片宽 = 1、卡片高 = 1/`ratio` 为坐标系，最后换算回百分比。
  */
 export function planPortraitBox (size: ImageSize | null, std: ImageSize | null, crop: PortraitCrop, mode: 'contain' | 'cover' = 'cover'): {

@@ -160,7 +160,6 @@ export class MetaGrade extends plugin {
 
     const weights = presetWeights(preset)
     /*
-     * 评分规则（2026-10-27：直接用 miao 面板当前激活的评分规则）
      * 优先级：配置逐角色覆盖 → 全局强制 → miao 规则（`charWeight` 输出向占比）→ 定位兜底。
      * 解析在 `modules/grade.ts` 的纯函数里做，这里只负责把来源喂进去。
      */
@@ -337,7 +336,6 @@ export class MetaGrade extends plugin {
       if (res.ok) {
         const base = costBucketOf(ownCost)
         /*
-         * 2026-10-17：高档位现在是「29-48 金」合并档 → `base+1 / base+2` 会指到同一个区间，
          * 用 `seen` 去重，避免同一档在参考区重复出现两次。
          */
         const seen = new Set<string>()
@@ -382,7 +380,6 @@ export class MetaGrade extends plugin {
     const elemClass = ELEM_CLASS[String(profile.build.elem || '')] || String(profile.build.elem || '') || 'hydro'
 
     /*
-     * 展示层投影（2026-10-15 UI 重构「档案批注」）：四态、证据号、来源条、计分覆盖都从这一份出来。
      * 旧字段（dims/missRows/suggestions…）**全部保留**，文本回退与老模板继续可用。
      */
     const mx = buildPresentation({
@@ -409,7 +406,6 @@ export class MetaGrade extends plugin {
       subtitle: `${preset.name}预设 · 攻略目标 × 当前配装`,
       presetName: preset.name,
       presetMatchReason: matchReason,
-      // 2026-11-02：与下方「默认分配」同源，包含隐藏的角色等级 5%（不再从 dims 反推，dims 里没有等级维）
       presetWeightText: weightText,
       charName: result.charName,
       ranks: result.rank,
@@ -436,7 +432,6 @@ export class MetaGrade extends plugin {
     }
 
     // 文本回落与图片**共用同一份说明**（来源与刷新限制不能只在图上出现）
-    // 2026-10-15 外部复核第 6 项发现：这里漏了 `profile.notes`
     return await respond(e, 'grade', data, () => gradeText({ ...result, notes: data.notes }, missRows, okLine))
   }
 }

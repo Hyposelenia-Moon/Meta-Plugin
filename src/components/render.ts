@@ -121,7 +121,6 @@ export async function render (
 }
 
 /**
- * 榜单 / 危战 / 状态 / 练度页的出图（合并自 `Mhydps-Plugin/components/render.js`，**逐字等价**）
  *
  * 与上面 `render()` 的差别仅在默认值：模板子目录固定 `dps`、版权行是 DPS 那一份
  * （两个数据源不同，页脚必须各自标注来源）。数据键与取值方式保持与合并前一致 ——
@@ -215,7 +214,6 @@ export async function renderPage (
     return typeof o.type === 'string' || 'file' in o || 'data' in o
   }
 
-  // 2026-10-15 复核修正：`retType` 是**第 4 参 cfg** 的字段。放在第 3 参 data 里会被忽略 →
   // 框架自己把图发出去并返回 true → 我们拿不到图再回文本 = 图文双回复。
   let rendered: unknown
   try {

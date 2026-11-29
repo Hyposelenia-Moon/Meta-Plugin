@@ -108,7 +108,6 @@ export class CodexStore {
     return path.join(this.root, `${name}.json`)
   }
 
-
   /** 文件签名：`mtime:size`；不存在返回 `missing` */
   private sigOf (file: string): string {
     try {

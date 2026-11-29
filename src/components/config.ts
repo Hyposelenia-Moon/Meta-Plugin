@@ -20,7 +20,6 @@ import { MAX_PAGE_SIZE } from './constants.js'
  *
  * 与网络层正交，两者关系见 `AGENTS.md` 硬约束 8：
  *   - `modules.*`（本层）：功能是否可用 —— 关闭时命令不响应
- *   - `networkEnabled`（查询联网层）：业务查询是否允许**远程访问/刷新**（阿修 2026-10-15 的定义）
  *
  * 一个键对应一个 app（模块边界 = 代码边界，最好维护）。
  */
@@ -80,7 +79,6 @@ export interface MetaConfig {
   /** 面板三档阈值（`big:0.9,normal:0.6,small:0.3`） */
   gradePanelTiers: string
   /**
-   * 评分规则（2026-10-27：直接用 miao 面板当前激活的评分规则）
    *
    * `auto` = 按 miao 规则（`charWeight` 输出向占比）自动分档；读不到 miao 规则时按攻略「定位」兜底。
    * 也可强制 `dps` / `subdps` / `support`（整站回退或试验用，优先于自动）。
@@ -187,7 +185,6 @@ export function loadConfig (): MetaConfig {
 /**
  * 渲染缩放的夹取（0.5 ~ 3）
  *
- * 合并自 `Mhydps-Plugin/components/config.js` 的 `clampRenderScale()`：
  *   `null` / `undefined` / 空串视为「没配」→ 回落默认值（`Number(null)` 是 0，不特判会被夹成 0.5）。
  */
 export function clampRenderScale (value: unknown): number {
@@ -225,7 +222,6 @@ export function moduleOffText (key: ModuleKey): string {
 }
 
 /**
- * 业务查询是否允许远程访问/刷新（查询联网层，阿修 2026-10-15 定义）
  *
  * ⚠ 只管 DPS / 危战 / 练度等**查询类**远程请求；**不是**整个插件的全局联网禁令 ——
  *   别名服务、可选插件探测、依赖安装等其他网络操作不受它限制。
@@ -241,7 +237,6 @@ export const QUERY_NETWORK_OFF_HINT =
 /**
  * 榜单缓存 TTL（分钟）
  *
- * 合并自 `Mhydps-Plugin/components/config.js` 的 `getCacheTtlMinutes()`：非法值回落默认、最小 1 分钟。
  * TeamStore 与状态页都取自这里（单一出处）。
  */
 export function getDpsCacheTtlMinutes (): number {
@@ -253,7 +248,6 @@ export function getDpsCacheTtlMinutes (): number {
 /**
  * 榜单请求超时（毫秒）
  *
- * 合并自 `Mhydps-Plugin/components/config.js` 的 `getTimeoutMs()`：夹取到 **3s ~ 120s**，
  * 避免用户把超时改得过大拖住消息处理。
  */
 export function getDpsTimeoutMs (): number {
@@ -277,14 +271,12 @@ export function getProxy (): string {
 /**
  * 完整配置对象（查询层用）
  *
- * 合并自 `Mhydps-Plugin/components/config.js` 的 `getPluginConfig()`。
  * ⚠ 键名已按设计文档 §14.8 改名：`avatarEnabled` → **`dpsAvatarEnabled`**、
  *   `pageSize` → `dpsPageSize`、`cacheTtlMinutes` → `dpsCacheTtlMinutes`、`timeoutMs` → `dpsTimeoutMs`。
  */
 /**
  * 完整配置对象（查询层唯一入口）
  *
- * 合并自 `Mhydps-Plugin/components/config.js` 的 `getPluginConfig()`。
  * ⚠ 键名已按设计文档 §14.8 改名：`avatarEnabled` → **`dpsAvatarEnabled`**、
  *   `pageSize` → `dpsPageSize`、`cacheTtlMinutes` → `dpsCacheTtlMinutes`、`timeoutMs` → `dpsTimeoutMs`。
  *
