@@ -12,13 +12,11 @@
  *
  * 数据口径与 `raidQuery` 完全一致（同一份 `/api/teams2` 缓存、同一套筛选与视图）。
  */
-import { cacheInfo, ensureFresh, getSnapshot } from '../model/TeamStore.js'
+import { ensureFresh, getSnapshot } from '../model/TeamStore.js'
 import type { RaidRecord } from '../model/TeamStore.js'
-import { bossById, bossesOfVer, findBoss, findCharacter, searchCharacters, versions } from '../model/CharacterIndex.js'
+import { bossById, bossesOfVer, findBoss, versions } from '../model/CharacterIndex.js'
 import { resolveBossName } from './bossAlias.js'
-import { ensureAvatars } from '../model/AvatarStore.js'
-import { getPluginConfig } from '../components/config.js'
-import { avatarIdsOf } from './teamView.js'
+import { cacheStamp, ensureRowAvatars, resolveChar } from './queryPipeline.js'
 import { RAID_SORTS, buildRows as buildRaidRows, filterRaids, sortRaids } from './raidQuery.js'
 import type { QueryFailure, QueryOptions } from './rankQuery.js'
 import type { RaidQuery } from './raidQuery.js'
@@ -89,14 +87,9 @@ export async function queryRaidTiers (
   q: RaidQuery = {},
   opts: QueryOptions & { perTier?: number, tier?: 'n6' | 'n7' | null } = {}
 ): Promise<RaidTiersResult | QueryFailure> {
-  const character = q.char ? findCharacter(q.char) : null
-  if (q.char && !character) {
-    return {
-      ok: false,
-      error: `没有找到角色「${q.char}」`,
-      suggestions: searchCharacters(q.char, 6).map(c => c.name)
-    }
-  }
+  const resolved = resolveChar(q.char)
+  if (!resolved.ok) return resolved.failure
+  const character = resolved.character
 
   const bossRecord = q.boss ? findBoss(resolveBossName(q.boss)) : null
   if (q.boss && !bossRecord) {
@@ -149,11 +142,8 @@ export async function queryRaidTiers (
   const pick = (list: RaidRecord[]) => list.slice(0, perTier)
   const tops = [pick(n7), pick(n6)]
 
-  // 先补立绘再组装视图（与 raidQuery 同一顺序）
-  const avatarIds = avatarIdsOf(tops.flat())
-  if (opts.downloadAvatars !== false && getPluginConfig()?.dpsAvatarEnabled !== false && avatarIds.length) {
-    await ensureAvatars(avatarIds, opts).catch(() => {})
-  }
+  // 先补立绘再组装视图（与榜单同一顺序）
+  await ensureRowAvatars(tops, opts)
 
   const tiers: RaidTierBlock[] = [
     {
@@ -172,7 +162,7 @@ export async function queryRaidTiers (
     }
   ]
 
-  const info = cacheInfo()
+  const info = cacheStamp()
   const scope = [q.ver ? `版本 ${q.ver}` : '', bossRecord ? `首领 ${bossRecord.name}` : '', character ? `含 ${character.name}` : '']
     .filter(Boolean)
     .join(' · ')

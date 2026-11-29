@@ -56,18 +56,18 @@
      */
     @font-face {
       font-family: 'Number';
-      src: url('../../../../../plugins/miao-plugin/resources/common/font/tttgbnumber.woff') format('woff'),
-           url('../../../../../plugins/miao-plugin/resources/common/font/tttgbnumber.ttf') format('truetype');
+      src: url('{{_miao_path}}/common/font/tttgbnumber.woff') format('woff'),
+           url('{{_miao_path}}/common/font/tttgbnumber.ttf') format('truetype');
     }
     @font-face {
       font-family: 'NZBZ';
-      src: url('../../../../../plugins/miao-plugin/resources/common/font/NZBZ.woff') format('woff'),
-           url('../../../../../plugins/miao-plugin/resources/common/font/NZBZ.ttf') format('truetype');
+      src: url('{{_miao_path}}/common/font/NZBZ.woff') format('woff'),
+           url('{{_miao_path}}/common/font/NZBZ.ttf') format('truetype');
     }
     @font-face {
       font-family: 'YS';
-      src: url('../../../../../plugins/miao-plugin/resources/common/font/HYWH-65W.woff') format('woff'),
-           url('../../../../../plugins/miao-plugin/resources/common/font/HYWH-65W.ttf') format('truetype');
+      src: url('{{_miao_path}}/common/font/HYWH-65W.woff') format('woff'),
+           url('{{_miao_path}}/common/font/HYWH-65W.ttf') format('truetype');
     }
     /* miao `profile-detail.css:2` 的字体栈 */
     body { font-family: Number, "汉仪文黑-65W", YS, PingFangSC-Medium, "PingFang SC", sans-serif; }
@@ -151,7 +151,7 @@
     .gd-talent-icon.gd-talent-crown::after {
       content: ''; display: block; position: absolute; left: 50%; top: 0; margin-left: -14px;
       width: 28px; height: 28px;
-      background: url('../../../../../plugins/miao-plugin/resources/character/imgs/crown.png') no-repeat;
+      background: url('{{_miao_path}}/character/imgs/crown.png') no-repeat;
       background-size: contain;
     }
     /*
@@ -160,14 +160,14 @@
      * 只把选择器加 `gd-` 前缀、把 url 换成指向 miao 资源的相对路径（只引用不复制）。
      * 元素类挂在 `<body>` 上（同 miao `elem.html:16`）。
      */
-    .gd-elem-hydro .gd-talent-icon { background-image: url('../../../../../plugins/miao-plugin/resources/common/bg/talent-hydro.webp'); }
-    .gd-elem-anemo .gd-talent-icon { background-image: url('../../../../../plugins/miao-plugin/resources/common/bg/talent-anemo.webp'); }
-    .gd-elem-cryo .gd-talent-icon { background-image: url('../../../../../plugins/miao-plugin/resources/common/bg/talent-cryo.webp'); }
-    .gd-elem-electro .gd-talent-icon { background-image: url('../../../../../plugins/miao-plugin/resources/common/bg/talent-electro.webp'); }
-    .gd-elem-geo .gd-talent-icon { background-image: url('../../../../../plugins/miao-plugin/resources/common/bg/talent-geo.webp'); }
-    .gd-elem-pyro .gd-talent-icon { background-image: url('../../../../../plugins/miao-plugin/resources/common/bg/talent-pyro.webp'); }
-    .gd-elem-dendro .gd-talent-icon { background-image: url('../../../../../plugins/miao-plugin/resources/common/bg/talent-dendro.webp'); }
-    .gd-elem-quantum .gd-talent-icon { background-image: url('../../../../../plugins/miao-plugin/resources/common/bg/talent-quantum.webp'); }
+    .gd-elem-hydro .gd-talent-icon { background-image: url('{{_miao_path}}/common/bg/talent-hydro.webp'); }
+    .gd-elem-anemo .gd-talent-icon { background-image: url('{{_miao_path}}/common/bg/talent-anemo.webp'); }
+    .gd-elem-cryo .gd-talent-icon { background-image: url('{{_miao_path}}/common/bg/talent-cryo.webp'); }
+    .gd-elem-electro .gd-talent-icon { background-image: url('{{_miao_path}}/common/bg/talent-electro.webp'); }
+    .gd-elem-geo .gd-talent-icon { background-image: url('{{_miao_path}}/common/bg/talent-geo.webp'); }
+    .gd-elem-pyro .gd-talent-icon { background-image: url('{{_miao_path}}/common/bg/talent-pyro.webp'); }
+    .gd-elem-dendro .gd-talent-icon { background-image: url('{{_miao_path}}/common/bg/talent-dendro.webp'); }
+    .gd-elem-quantum .gd-talent-icon { background-image: url('{{_miao_path}}/common/bg/talent-quantum.webp'); }
     /* 面板（`.char-attr`）：li 固定 300px、32px 高、斑马行；列 = icon(26) / title(75) / value(100) */
     .gd-char-attr { backdrop-filter: blur(2px); background: rgba(0, 0, 0, .2); border-radius: 8px; overflow: hidden; margin: 0; padding: 0; }
     .gd-char-attr li {
@@ -179,7 +179,7 @@
     .gd-char-attr li .icon { width: 26px; padding: 2px 5px; }
     .gd-char-attr li .icon i {
       display: inline-block; height: 16px; width: 16px;
-      background-image: url('../../../../../plugins/miao-plugin/resources/character/imgs/icon.png');
+      background-image: url('{{_miao_path}}/character/imgs/icon.png');
       background-size: auto 16px;
     }
     .gd-char-attr li .title { width: 75px; text-shadow: 0 0 1px rgba(0, 0, 0, .8), 1px 1px 3px rgba(0, 0, 0, .5); }

@@ -264,5 +264,24 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   ok('无数据时按名次查询 → 明确报"没有任何记录"', r3.ok === false && r3.error.includes('没有任何记录'))
 }
 
+{
+  // 2026-11-29 P4b：角色解析 / 缓存时间戳 / 补立绘收敛到 modules/queryPipeline
+  const PL = await load('modules/queryPipeline.js')
+  ok('queryPipeline 导出 resolveChar / cacheStamp / ensureRowAvatars',
+    typeof PL.resolveChar === 'function' &&
+    typeof PL.cacheStamp === 'function' &&
+    typeof PL.ensureRowAvatars === 'function')
+
+  const miss = PL.resolveChar('肯定不存在的角色名')
+  ok('未知角色 → 同一份失败文案与建议', miss.ok === false && miss.failure.error.includes('没有找到角色'))
+  ok('空名视为不按角色筛选', PL.resolveChar(undefined).ok === true)
+  ok('已知角色返回记录', PL.resolveChar('胡桃').ok === true)
+
+  for (const rel of ['modules/rankQuery.js', 'modules/charDpsQuery.js', 'modules/raidTiersQuery.js']) {
+    const src = fs.readFileSync(path.join(libDir, ...rel.split('/')), 'utf8')
+    ok(`${rel} 走 queryPipeline（不再自己补立绘）`, src.includes('queryPipeline') && !src.includes('ensureAvatars'))
+  }
+}
+
 const bad = report()
 process.exit(bad ? 1 : 0)

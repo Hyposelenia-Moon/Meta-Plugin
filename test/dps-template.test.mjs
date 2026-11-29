@@ -42,6 +42,10 @@ for (const [tpl] of Object.entries(TEMPLATES)) {
    * 新的美观底图 + 模糊（亚克力/云母主题）另行设计，落地前这里守"不得再引旧底图"。
    */
   ok(`${tpl}: 不再引用旧背景图`, !/bg-(rank|raid|status|help)\.jpg/.test(html) && !html.includes('class="page-bg"'))
+  if (tpl === 'grade') {
+    // 2026-11-29 P4b：miao 字体/元素底图/皇冠图标走注入的 {{_miao_path}}，不再写死目录名
+    ok('grade: miao 资源统一走 {{_miao_path}}', html.includes('{{_miao_path}}') && !html.includes('plugins/miao-plugin'))
+  }
   ok(`${tpl}: 保留合并前的缩放与版权写法`,
     html.includes('{{renderScale}}') && html.includes('{{copyright}}'))
 }

@@ -14,12 +14,9 @@
  * 数据口径与 `rankQuery` 完全一致（同一份 `/api/teams` 缓存、同一套筛选与视图），
  * 本模块只多做一件事：**按金数区间分组，每组内部按 damage 降序取前 N 条**。
  */
-import { cacheInfo, ensureFresh, getSnapshot } from '../model/TeamStore.js'
+import { ensureFresh, getSnapshot } from '../model/TeamStore.js'
 import type { TeamRecord } from '../model/TeamStore.js'
-import { findCharacter, searchCharacters } from '../model/CharacterIndex.js'
-import { ensureAvatars } from '../model/AvatarStore.js'
-import { getPluginConfig } from '../components/config.js'
-import { avatarIdsOf } from './teamView.js'
+import { cacheStamp, ensureRowAvatars, resolveChar } from './queryPipeline.js'
 import { buildRows, filterSummary, filterTeams, resolveTags, sortTeams } from './rankQuery.js'
 import type { QueryFailure, QueryOptions, RankFilters, TagResolution } from './rankQuery.js'
 
@@ -133,14 +130,11 @@ export async function queryCharDps (
   q: RankFilters = {},
   opts: QueryOptions & { perTier?: number, maxTiers?: number } = {}
 ): Promise<CharDpsResult | QueryFailure> {
-  const character = char ? findCharacter(char) : null
-  if (!character) {
-    return {
-      ok: false,
-      error: `没有找到角色「${char}」`,
-      suggestions: searchCharacters(char, 6).map(c => c.name)
-    }
-  }
+  if (!char) return { ok: false, error: '没有找到角色「」', suggestions: [] }
+  const resolved = resolveChar(char)
+  if (!resolved.ok) return resolved.failure
+  const character = resolved.character
+  if (!character) return { ok: false, error: `没有找到角色「${char}」`, suggestions: [] }
 
   const fresh = await ensureFresh(opts)
   const { teams } = getSnapshot()
@@ -150,7 +144,7 @@ export async function queryCharDps (
   const filtered = filterTeams(teams, { ...q, character, tag: tags.effective })
   const tiered = await buildTierView(filtered, opts)
 
-  const info = cacheInfo()
+  const info = cacheStamp()
   const filters = filterSummary({ ...q, tag: tags.effective, sort: 'damage' })
   const subtitle = `#${character.name} · 每 ${COST_STEP} 金一档的最高伤害队伍` +
     `（${TIER_RULE_TEXT}）` +
@@ -215,10 +209,7 @@ async function buildTierView (
   const tops = buckets.map(bucket => sortTeams(byBucket.get(bucket)!, 'damage').slice(0, perTierOverride || perTierOf(bucket)))
 
   // 先补立绘再组装视图（与 rankQuery 同一顺序：memberViews 依赖本地是否已有立绘）
-  const avatarIds = avatarIdsOf(tops.flat())
-  if (opts.downloadAvatars !== false && getPluginConfig()?.dpsAvatarEnabled !== false && avatarIds.length) {
-    await ensureAvatars(avatarIds, opts).catch(() => {})
-  }
+  const avatarIds = await ensureRowAvatars(tops, opts)
 
   const tiers: CharDpsTier[] = buckets.map((bucket, idx) => ({
     ...costRangeOf(bucket),
@@ -261,7 +252,7 @@ export async function queryCostTiers (
   const filtered = filterTeams(teams, { ...q, tag: tags.effective })
   const tiered = await buildTierView(filtered, opts)
 
-  const info = cacheInfo()
+  const info = cacheStamp()
   const filters = filterSummary({ ...q, tag: tags.effective, sort: 'damage' })
   const subtitle = `全库 · 每 ${COST_STEP} 金一档的最高伤害队伍` +
     `（${TIER_RULE_TEXT}）` +

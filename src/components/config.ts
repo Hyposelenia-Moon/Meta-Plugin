@@ -148,17 +148,40 @@ function deepMerge<T> (base: T, overlay: unknown): T {
   return result as T
 }
 
-/** 读取配置（文件不存在 / 解析失败 → 全默认值，只告警不抛错） */
+/**
+ * 读取配置（文件不存在 / 解析失败 → 全默认值，只告警不抛错）
+ *
+ * 结果按「路径 + mtime + 大小」缓存：一次查询里 `getPageSize()` / `getProxy()` /
+ * `getPluginConfig()` 等会问很多次，反复 `readFileSync + YAML.parse` 没有意义。
+ * 配置被改写时 mtime 变化 → 自动重新解析；`config.json` 换路径（`META_CONFIG_FILE`）
+ * 也包含在 key 里，测试之间不会串。
+ */
+let configCache: { key: string, value: MetaConfig } | null = null
+
+function configStamp (): string {
+  try {
+    const st = fs.statSync(configFile())
+    return `${configFile()}|${st.mtimeMs}|${st.size}`
+  } catch {
+    return `${configFile()}|missing`
+  }
+}
+
 export function loadConfig (): MetaConfig {
+  const key = configStamp()
+  if (configCache && configCache.key === key) return configCache.value
+
+  let value: MetaConfig
   try {
     const file = configFile()
-    if (!fs.existsSync(file)) return { ...defaultConfig }
-    const raw = YAML.parse(fs.readFileSync(file, 'utf8')) || {}
-    return deepMerge(defaultConfig, raw)
+    const raw = key.endsWith('|missing') ? {} : (YAML.parse(fs.readFileSync(file, 'utf8')) || {})
+    value = deepMerge(defaultConfig, raw)
   } catch (err) {
     logger?.warn(`[Meta] 配置解析失败，按默认值处理：${(err as Error).message}`)
-    return { ...defaultConfig }
+    value = deepMerge(defaultConfig, {})
   }
+  configCache = { key, value }
+  return value
 }
 
 /**
@@ -222,7 +245,7 @@ export const QUERY_NETWORK_OFF_HINT =
  * TeamStore 与状态页都取自这里（单一出处）。
  */
 export function getDpsCacheTtlMinutes (): number {
-  const value = Number(loadConfig().dpsCacheTtlMinutes)
+  const value = Number(getPluginConfig().dpsCacheTtlMinutes)
   if (!Number.isFinite(value) || value < 1) return defaultConfig.dpsCacheTtlMinutes
   return Math.floor(value)
 }
@@ -234,21 +257,21 @@ export function getDpsCacheTtlMinutes (): number {
  * 避免用户把超时改得过大拖住消息处理。
  */
 export function getDpsTimeoutMs (): number {
-  const value = Number(loadConfig().dpsTimeoutMs)
+  const value = Number(getPluginConfig().dpsTimeoutMs)
   if (!Number.isFinite(value)) return defaultConfig.dpsTimeoutMs
   return Math.min(120000, Math.max(3000, Math.floor(value)))
 }
 
 /** 榜单每页条数（夹取 1 ~ `MAX_PAGE_SIZE`，避免用户把图撑爆） */
 export function getPageSize (): number {
-  const value = Number(loadConfig().dpsPageSize)
+  const value = Number(getPluginConfig().dpsPageSize)
   if (!Number.isFinite(value) || value < 1) return defaultConfig.dpsPageSize
   return Math.min(MAX_PAGE_SIZE, Math.floor(value))
 }
 
 /** 榜单 / 危战请求代理（不填则直连）；首尾空白会被修剪 */
 export function getProxy (): string {
-  return String(loadConfig().proxy ?? '').trim()
+  return String(getPluginConfig().proxy ?? '').trim()
 }
 
 /**
@@ -257,6 +280,15 @@ export function getProxy (): string {
  * 合并自 `Mhydps-Plugin/components/config.js` 的 `getPluginConfig()`。
  * ⚠ 键名已按设计文档 §14.8 改名：`avatarEnabled` → **`dpsAvatarEnabled`**、
  *   `pageSize` → `dpsPageSize`、`cacheTtlMinutes` → `dpsCacheTtlMinutes`、`timeoutMs` → `dpsTimeoutMs`。
+ */
+/**
+ * 完整配置对象（查询层唯一入口）
+ *
+ * 合并自 `Mhydps-Plugin/components/config.js` 的 `getPluginConfig()`。
+ * ⚠ 键名已按设计文档 §14.8 改名：`avatarEnabled` → **`dpsAvatarEnabled`**、
+ *   `pageSize` → `dpsPageSize`、`cacheTtlMinutes` → `dpsCacheTtlMinutes`、`timeoutMs` → `dpsTimeoutMs`。
+ *
+ * 下面的单项取值函数都从这里读，避免出现「两套读法」：一处改了缓存策略、另一处没跟上。
  */
 export function getPluginConfig (): MetaConfig {
   return loadConfig()

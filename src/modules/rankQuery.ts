@@ -8,14 +8,14 @@
  *   clean / lvl   绿玩（无宏/无连点）/ 全员满级
  * 本模块只做筛选、排序、分页与视图组装；取数与缓存新鲜度交给 `TeamStore`。
  */
-import { cacheInfo, ensureFresh, getSnapshot } from '../model/TeamStore.js'
+import { ensureFresh, getSnapshot } from '../model/TeamStore.js'
 import type { TeamRecord } from '../model/TeamStore.js'
-import { findCharacter, memberIs, searchCharacters } from '../model/CharacterIndex.js'
+import { memberIs } from '../model/CharacterIndex.js'
 import type { CharacterRecord } from '../model/CharacterIndex.js'
-import { ensureAvatars } from '../model/AvatarStore.js'
-import { getPageSize, getPluginConfig } from '../components/config.js'
+import { getPageSize } from '../components/config.js'
 import { MAX_PAGE_SIZE, damageText } from '../components/constants.js'
-import { avatarIdsOf, memberViews, tagViews } from './teamView.js'
+import { cacheStamp, ensureRowAvatars, resolveChar } from './queryPipeline.js'
+import { memberViews, tagViews } from './teamView.js'
 import type { ViewRow } from './formatText.js'
 
 /** 排序口径：damage = 期望 DPS 降序（默认），costAsc/costDesc = 按总金数 */
@@ -255,14 +255,9 @@ function describe (q: RankQuery, character: CharacterRecord | null): string {
  *          角色没找到 `{ ok: false, error, suggestions }`
  */
 export async function queryRank (q: RankQuery = {}, opts: QueryOptions = {}): Promise<RankResult | QueryFailure> {
-  const character = q.char ? findCharacter(q.char) : null
-  if (q.char && !character) {
-    return {
-      ok: false,
-      error: `没有找到角色「${q.char}」`,
-      suggestions: searchCharacters(q.char, 6).map(c => c.name)
-    }
-  }
+  const resolved = resolveChar(q.char)
+  if (!resolved.ok) return resolved.failure
+  const character = resolved.character
 
   const fresh = await ensureFresh(opts)
   const { teams } = getSnapshot()
@@ -281,12 +276,9 @@ export async function queryRank (q: RankQuery = {}, opts: QueryOptions = {}): Pr
   const slice = sorted.slice(start, start + pageSize)
 
   // 先补立绘再组装视图：memberViews 依赖本地是否已有立绘决定 avatar 字段；补图失败不阻断查询
-  const avatarIds = avatarIdsOf(slice)
-  if (opts.downloadAvatars !== false && getPluginConfig()?.dpsAvatarEnabled !== false && avatarIds.length) {
-    await ensureAvatars(avatarIds, opts).catch(() => {})
-  }
+  const avatarIds = await ensureRowAvatars([slice], opts)
 
-  const info = cacheInfo()
+  const info = cacheStamp()
   return {
     ok: true,
     total,
@@ -320,14 +312,9 @@ export async function findRankEntry (
     return { ok: false, error: '名次需要是正整数，例如 #DPS 胡桃 48金视频1' }
   }
 
-  const character = q.char ? findCharacter(q.char) : null
-  if (q.char && !character) {
-    return {
-      ok: false,
-      error: `没有找到角色「${q.char}」`,
-      suggestions: searchCharacters(q.char, 6).map(c => c.name)
-    }
-  }
+  const resolved = resolveChar(q.char)
+  if (!resolved.ok) return resolved.failure
+  const character = resolved.character
 
   const fresh = await ensureFresh(opts)
   const { teams } = getSnapshot()
@@ -342,7 +329,7 @@ export async function findRankEntry (
   if (!total) return { ok: false, error: '当前筛选条件下没有任何记录' }
   if (rank > total) return { ok: false, error: `名次超出范围：当前条件下共 ${total} 条` }
 
-  const info = cacheInfo()
+  const info = cacheStamp()
   return {
     ok: true,
     row: buildRows([sorted[rank - 1]], rank)[0],
