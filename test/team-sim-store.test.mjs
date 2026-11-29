@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
-import { mod } from './_helper.mjs'
+import { mod, useMiaoFixtures } from './_helper.mjs'
+
+// 运行时现算读 miao：先用仓库内的数据子集，别依赖本机安装（CI 没有 miao）
+useMiaoFixtures()
 
 const S = await import(mod('model/TeamSimStore.js'))
 

@@ -5,7 +5,10 @@
  * 2) 结算层：普攻命中时按「攻击力 × 折算比例」加进基伤，其它动作不受影响。
  */
 import assert from 'node:assert/strict'
-import { mod } from './_helper.mjs'
+import { mod, useMiaoFixtures } from './_helper.mjs'
+
+// 运行时现算读 miao：先用仓库内的数据子集，别依赖本机安装（CI 没有 miao）
+useMiaoFixtures()
 
 const { FRAME_TIERS, simulateTimeline } = await import(mod('modules/teamSimulation/timeline.js'))
 const { calculateTimelineDamage } = await import(mod('modules/teamSimulation/hitDamage.js'))

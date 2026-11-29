@@ -8,7 +8,10 @@
  */
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, libDir } from './_helper.mjs'
+import { createChecks, libDir, useMiaoFixtures } from './_helper.mjs'
+
+// 运行时现算读 miao：先用仓库内的数据子集，别依赖本机安装（CI 没有 miao）
+useMiaoFixtures()
 
 const { ok, report } = createChecks('永久数据 · 4 件套静态效果')
 const { buildRuntimePermanent } = await import(pathToFileURL(path.join(libDir, 'model/PermanentSource.js')).href)

@@ -6,7 +6,10 @@
  * 3) teamRun：只并入真正穿在身上的套装，没穿的那套不触发。
  */
 import assert from 'node:assert/strict'
-import { mod } from './_helper.mjs'
+import { mod, useMiaoFixtures } from './_helper.mjs'
+
+// 运行时现算读 miao：先用仓库内的数据子集，别依赖本机安装（CI 没有 miao）
+useMiaoFixtures()
 
 const { FRAME_TIERS } = await import(mod('modules/teamSimulation/timeline.js'))
 const { requiredEffectSources, buildPermanentStats } = await import(mod('modules/teamSimulation/build.js'))

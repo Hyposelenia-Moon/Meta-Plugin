@@ -102,7 +102,23 @@ export function safeId (id) {
   return /^[A-Za-z0-9._-]{1,64}$/.test(text) ? text : ''
 }
 
-const MIAO_META = process.env.MIAO_ROOT || 'D:/Program Files/Yunzai/Yunzai/plugins/miao-plugin/resources/meta-gs'
+/**
+ * miao 元数据根：`MIAO_ROOT` → bot 标准安装位 → 仓库内的测试子集。
+ *
+ * 为什么要三级：编辑器是**离线工具**，本机没装 miao（或 CI）时也得能开——
+ * 仓库里已有 `data/team-sim/*-params.json` 这些落库数据，测试子集只是最后兜底。
+ */
+const MIAO_META = (() => {
+  const candidates = [
+    process.env.MIAO_ROOT,
+    path.join(ROOT, '..', '..', 'plugins', 'miao-plugin', 'resources', 'meta-gs'),
+    path.join(ROOT, 'test', 'fixtures', 'miao', 'meta-gs')
+  ].filter(Boolean)
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate, 'character'))) return candidate
+  }
+  return candidates[0]
+})()
 
 /** 圣遗物套装清单（id/名称）给面板下拉用。 */
 export function artifactSets () {
@@ -110,8 +126,20 @@ export function artifactSets () {
   return Object.entries(raw).map(([id, set]) => ({ id, name: String(set?.name ?? id) })).sort((a, b) => a.name.localeCompare(b.name, 'zh'))
 }
 
-/** 武器清单（id/名称/星级/类型）。 */
+/** 武器清单（id/名称/星级/类型）。优先用落库的 `weapon-params.json`（243 把，不依赖 miao），缺文件再扫 miao。 */
 export function weaponCatalog () {
+  const paramsFile = path.join(DATA, 'weapon-params.json')
+  if (fs.existsSync(paramsFile)) {
+    const raw = JSON.parse(fs.readFileSync(paramsFile, 'utf8'))
+    const items = Array.isArray(raw?.weapons) ? raw.weapons : []
+    const out = items.map(weapon => ({
+      id: String(weapon.id),
+      name: String(weapon.name ?? weapon.id),
+      star: Number(weapon.rarity) || 4,
+      type: String(weapon.type ?? '')
+    }))
+    if (out.length) return out.sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name, 'zh'))
+  }
   const base = path.join(MIAO_META, 'weapon')
   const out = []
   for (const type of fs.readdirSync(base, { withFileTypes: true }).filter(entry => entry.isDirectory())) {

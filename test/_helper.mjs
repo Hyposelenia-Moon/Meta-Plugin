@@ -90,6 +90,22 @@ export function renderEnvIssues () {
   return issues
 }
 
+/**
+ * 仓库内的 miao 元数据子集（`test/fixtures/miao/meta-gs`）。
+ *
+ * 为什么需要它：`lib/model/PermanentSource.js` 的运行时现算按 `MIAO_ROOT` 找数据根，
+ * 找不到就整批返回 `{ok:false}`；CI 上没有 miao 插件，套件会从绿变红（2026-11-29 实测 17 套）。
+ * 子集只收套件用到的那几个角色/武器 + 套装表，够它们脱离本机安装独立跑。
+ * 要用真实 miao 全量跑：先设 `MIAO_ROOT=<…>/resources/meta-gs`，本函数不覆盖已有值。
+ */
+export const miaoFixtureRoot = path.join(pluginRoot, 'test', 'fixtures', 'miao', 'meta-gs')
+
+/** 让后续 `import('model/PermanentSource.js')` 用仓库内的 miao 子集（必须在 import 之前调用） */
+export function useMiaoFixtures () {
+  if (!process.env.MIAO_ROOT) process.env.MIAO_ROOT = miaoFixtureRoot
+  return process.env.MIAO_ROOT
+}
+
 /** 键序无关的稳定序列化：对象按键名排序，数组保持原序（用于断言比较） */
 export function stableStringify (value) {
   const walk = (v) => {

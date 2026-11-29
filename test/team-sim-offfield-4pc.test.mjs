@@ -11,7 +11,10 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { libDir } from './_helper.mjs'
+import { libDir, useMiaoFixtures } from './_helper.mjs'
+
+// 运行时现算读 miao：先用仓库内的数据子集，别依赖本机安装（CI 没有 miao）
+useMiaoFixtures()
 
 const mod = (rel) => pathToFileURL(path.join(libDir, rel)).href
 const { createEffectRuntime, validateEffectSpec } = await import(mod('modules/teamSimulation/effects.js'))

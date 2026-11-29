@@ -3,7 +3,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks } from './_helper.mjs'
+import { createChecks, useMiaoFixtures } from './_helper.mjs'
+
+// 运行时现算读 miao：先用仓库内的数据子集，别依赖本机安装（CI 没有 miao）
+useMiaoFixtures()
 
 const { ok, report } = createChecks('轴编辑器')
 const ROOT = path.resolve(import.meta.dirname, '..')

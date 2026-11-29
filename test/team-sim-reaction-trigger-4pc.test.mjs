@@ -5,7 +5,10 @@
  * 声明蒸发的第一发只负责触发，之后同一角色的蒸发伤害应按 120 精通放大。
  */
 import assert from 'node:assert/strict'
-import { mod } from './_helper.mjs'
+import { mod, useMiaoFixtures } from './_helper.mjs'
+
+// 运行时现算读 miao：先用仓库内的数据子集，别依赖本机安装（CI 没有 miao）
+useMiaoFixtures()
 
 const { FRAME_TIERS, simulateTimeline } = await import(mod('modules/teamSimulation/timeline.js'))
 const { calculateTimelineDamage } = await import(mod('modules/teamSimulation/hitDamage.js'))
