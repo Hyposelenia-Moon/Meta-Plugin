@@ -8,7 +8,7 @@
  * 本套件钉住三件事：
  *   1. 口径函数本身（角色表精确命中、四星/旅行者 0 金、精炼夹取 1..5）；
  *   2. 拆不准的情形一律 `null`（查不到角色、差值越界）；48 金是上限、仍照常拆；
- *   3. 视图与文本确实带上了拆分（页面第三行 / 文本 `（限…｜角…·武…）`）。
+ *   3. 视图与文本确实带上了拆分（页面第三行 / 文本 `（限…｜角…/武…）`）。
  */
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -75,29 +75,38 @@ const team = {
 const split = TV.goldSplit(team.members, team.cost)
 push('正常拆分：角色金 11 / 武器金 5', [split.charGold, split.weaponGold], [11, 5])
 const maxed = members([['胡桃', 6], ['夜兰', 6], ['钟离', 6], ['枫原万叶', 6]])
-push('48 金（上限）：4 人满命 + 4 把精 5 → 角28·武20', TV.goldSplit(maxed, 48), { charGold: 28, weaponGold: 20 })
+push('48 金（上限）：4 人满命 + 4 把精 5 → 角28/武20', TV.goldSplit(maxed, 48), { charGold: 28, weaponGold: 20 })
 push('48 金但角色金只有 14（新角色未计金等）：差值 34 越界 → 武?', TV.goldSplit(members([['胡桃', 6], ['夜兰', 6]]), 48), { charGold: 14, weaponGold: null })
 push('有成员查不到角色：两侧都 null', TV.goldSplit(members([['胡桃', 4], ['这个角色不存在', 0]]), 16), { charGold: null, weaponGold: null })
 push('差值为负：武器写 null', TV.goldSplit(team.members, 3), { charGold: 11, weaponGold: null })
 push('差值超过 20：武器写 null', TV.goldSplit(members([['胡桃', 0], ['行秋', 6], ['夜兰', 0], ['钟离', 0]]), 40), { charGold: 3, weaponGold: null })
 
+// ---------- 6b. 低金兜底：站点对新角色「先上榜、后计金」 ----------
+// 截图第 5 行：刻晴C6 + 菲谢尔C6 + 杜林C6 + 夏沃蕾C6、总金 7。
+// 按口径角色金 14 > 7，剔除最新的、站点尚未计金的杜林（10000123）后 → 角7/武0。
+push('低金兜底：剔除未计金的新角色', TV.goldSplit(members([['刻晴', 6], ['菲谢尔', 6], ['杜林', 6], ['夏沃蕾', 6]]), 7), { charGold: 7, weaponGold: 0, adjusted: true })
+// 同队伍成本 10 时不需要兜底，不能被误调整
+push('够算时不触发兜底', TV.goldSplit(members([['刻晴', 6], ['杜林', 2], ['菲谢尔', 6], ['夏沃蕾', 6]]), 10), { charGold: 10, weaponGold: 0 })
+// 48 金 + 四星：角色金 21、差值 27 越界，剔除任何人都补不回 20 以内 → 仍写 ?
+push('剔除一个也补不回时仍写 null', TV.goldSplit(members([['基尼奇', 6], ['玛薇卡', 6], ['杜林', 6], ['伊安珊', 6]]), 48), { charGold: 21, weaponGold: null })
+
 // ---------- 7. 文本 ----------
-push('拆分文本：角11·武5', TV.goldTextOf({ charGold: 11, weaponGold: 5 }), '角11·武5')
-push('武器拆不出：角11·武?', TV.goldTextOf({ charGold: 11, weaponGold: null }), '角11·武?')
-push('角色也拆不出：角?·武?', TV.goldTextOf({ charGold: null, weaponGold: null }), '角?·武?')
+push('拆分文本：角11/武5', TV.goldTextOf({ charGold: 11, weaponGold: 5 }), '角11/武5')
+push('武器拆不出：角11/武?', TV.goldTextOf({ charGold: 11, weaponGold: null }), '角11/武?')
+push('角色也拆不出：角?/武?', TV.goldTextOf({ charGold: null, weaponGold: null }), '角?/武?')
 
 // ---------- 8. 视图与文本接线 ----------
 const row = RQ.buildRows([team], 1)[0]
 push('buildRows 带 charGold/weaponGold', [row.charGold, row.weaponGold], [11, 5])
-push('buildRows 带 goldText', row.goldText, '角11·武5')
-push('goldSuffix：有拆分时以｜开头', FT.goldSuffix(row), '｜角11·武5')
+push('buildRows 带 goldText', row.goldText, '角11/武5')
+push('goldSuffix：有拆分时以｜开头', FT.goldSuffix(row), '｜角11/武5')
 push('goldSuffix：无拆分时为空串', FT.goldSuffix({ ...row, goldText: undefined }), '')
 
 const rankText = FT.rankText({ title: '#DPS', subtitle: '', total: 1, page: 1, totalPages: 1, rows: [row], fetchedAt: 0 })
-ok('rankText 的金数行带拆分', /16金（限16\/常0｜角11·武5）/.test(rankText), rankText)
+ok('rankText 的金数行带拆分', /16金（限16\/常0｜角11\/武5）/.test(rankText), rankText)
 
 const entryText = FT.entryText({ row, rank: 1, total: 1, fetchedAt: 0 }, 'rank')
-ok('entryText 的金数行带拆分', /16金（限16\/常0｜角11·武5）/.test(entryText), entryText)
+ok('entryText 的金数行带拆分', /16金（限16\/常0｜角11\/武5）/.test(entryText), entryText)
 
 const raidRow = { rank: 1, speedText: '6.2', cost: 9, limitcost: 9, normalcost: 0, ver: '7.1', bossName: '首领', chars: row.chars, tags: [] }
 const raidText = FT.entryText({ row: raidRow, rank: 1, total: 1, fetchedAt: 0 }, 'raid')

@@ -29,7 +29,7 @@ export interface ViewRow {
    */
   charGold?: number | null
   weaponGold?: number | null
-  /** 拆分文本 `角20·武7`；拆不准时 `角20·武?` / `角?·武?` */
+  /** 拆分文本 `角20/武7`；拆不准时 `角20/武?` / `角?/武?` */
   goldText?: string
   tags: string[]
   clean?: boolean
@@ -101,7 +101,7 @@ function badgeLine (row: ViewRow): string {
 }
 
 /**
- * 金数拆分的文本后缀：`｜角10·武1`；没有拆分数据时为空串
+ * 金数拆分的文本后缀：`｜角10/武1`；没有拆分数据时为空串
  *
  * 危战的 `ViewRow` 不带 `goldText`（站点不提供武器，且危战不走这条口径），自然也不会有后缀。
  */
@@ -109,7 +109,7 @@ export function goldSuffix (row: ViewRow): string {
   return row.goldText ? `｜${row.goldText}` : ''
 }
 
-/** 金数括号：`（限11/常0）`，有拆分时是 `（限11/常0｜角10·武1）` */
+/** 金数括号：`（限11/常0）`，有拆分时是 `（限11/常0｜角10/武1）` */
 function costTail (row: ViewRow): string {
   return `（限${row.limitcost}/常${row.normalcost}${goldSuffix(row)}）`
 }

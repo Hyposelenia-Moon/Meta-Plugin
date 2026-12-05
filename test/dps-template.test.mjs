@@ -272,7 +272,7 @@ for (const tpl of ['rank', 'raid', 'char-dps', 'tiers']) {
       if (tpl === 'rank') {
         ok('rank 渲染含样式且不再铺旧底图', html.includes('base.css') && !html.includes('bg-rank.jpg'))
         ok('rank 渲染含数据来源', html.includes('原神DPS数据库'))
-        ok('rank 渲染出金数拆分行（角N·武N）', html.includes('class="cost-split"') && /角\d+·武[?\d]+/.test(html))
+        ok('rank 渲染出金数拆分行（角N/武N）', html.includes('class="cost-split"') && /角\d+\/武[?\d]+/.test(html))
       }
       if (tpl === 'raid') ok('raid 渲染不再铺旧底图', !html.includes('bg-raid.jpg'))
       if (tpl === 'status') ok('status 渲染含版本行', html.includes('Mhydps-Plugin'))

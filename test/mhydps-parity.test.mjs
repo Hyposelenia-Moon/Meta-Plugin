@@ -86,7 +86,7 @@ const strip = (r) => {
    *
    * 偏差 B22（2026-12-05）：榜单行新增金数拆分 `charGold` / `weaponGold` / `goldText`
    * （五星武器精炼反推，见 `modules/teamView.ts` 的 `goldSplit`）。口径由 `test/weapon-gold.test.mjs` 钉住，
-   * 这里同样抹掉再比；文本回退里的 `｜角…·武…` 只在有拆分数据时出现，快照没有该字段 → 文本段不变。
+   * 这里同样抹掉再比；文本回退里的 `｜角…/武…` 只在有拆分数据时出现，快照没有该字段 → 文本段不变。
    */
   const GOLD_SPLIT_KEYS = new Set(['charGold', 'weaponGold', 'goldText'])
   const drop = (k, v) => (k === 'ageMs' || k === 'faceSrc' || GOLD_SPLIT_KEYS.has(k) ? undefined : v)
