@@ -21,6 +21,16 @@ export interface ViewRow {
   cost: number
   limitcost: number
   normalcost: number
+  /**
+   * 金数拆分（2026-12-05）：角色金合计 / 五星武器精炼合计，算不出为 `null`
+   *
+   * 站点不提供武器字段，武器金是「总金数 − 角色金」反推；48 金（满配标记）等拆不准的情况为 `null`。
+   * 模板与文本都只读 `goldText`，这两个数值留给测试与后续统计。
+   */
+  charGold?: number | null
+  weaponGold?: number | null
+  /** 拆分文本 `角20·武7`；拆不准时 `角20·武?` / `角?·武?` */
+  goldText?: string
   tags: string[]
   clean?: boolean
   lvl?: boolean
@@ -91,6 +101,20 @@ function badgeLine (row: ViewRow): string {
 }
 
 /**
+ * 金数拆分的文本后缀：`｜角10·武1`；没有拆分数据时为空串
+ *
+ * 危战的 `ViewRow` 不带 `goldText`（站点不提供武器，且危战不走这条口径），自然也不会有后缀。
+ */
+export function goldSuffix (row: ViewRow): string {
+  return row.goldText ? `｜${row.goldText}` : ''
+}
+
+/** 金数括号：`（限11/常0）`，有拆分时是 `（限11/常0｜角10·武1）` */
+function costTail (row: ViewRow): string {
+  return `（限${row.limitcost}/常${row.normalcost}${goldSuffix(row)}）`
+}
+
+/**
  * 单条记录文本（视频查询用）：名次 + 主数值 + 金数 + 阵容 + 标签 + 视频链接
  *
  * @param result `findRankEntry` / `findRaidEntry` 的返回值
@@ -104,7 +128,7 @@ export function entryText (result: EntryResult, kind: 'rank' | 'raid' = 'rank'):
   if (kind === 'raid') {
     lines.push(`${row.speedText}　${row.cost}金（限${row.limitcost}/常${row.normalcost}）　${row.ver}｜${row.bossName}`)
   } else {
-    lines.push(`${row.damageText}　${row.cost}金（限${row.limitcost}/常${row.normalcost}）`)
+    lines.push(`${row.damageText}　${row.cost}金${costTail(row)}`)
   }
 
   lines.push(`阵容：${charLine(row.chars)}`)
@@ -125,7 +149,7 @@ export function rankText (result: ViewResult, title = '#DPS'): string {
     ''
   ]
   for (const row of result.rows) {
-    lines.push(`#${row.rank}　${row.damageText}　${row.cost}金（限${row.limitcost}/常${row.normalcost}）`)
+    lines.push(`#${row.rank}　${row.damageText}　${row.cost}金${costTail(row)}`)
     lines.push(`　　${charLine(row.chars)}${badgeLine(row)}`)
     if (row.video) lines.push(`　　${row.video}`)
   }

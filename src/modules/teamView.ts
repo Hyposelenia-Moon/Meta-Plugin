@@ -7,7 +7,8 @@
  *   站点图还没缓存时用 `faceSrc`（miao 本地头像 → Atlas 图标，绝对 `file://` 地址），
  *   两者都没有才落到模板的文字占位。`faceSrc` 只在 `avatar` 为空时才填，保证来源单选。
  */
-import { findCharacter } from '../model/CharacterIndex.js'
+import { characters, findCharacter } from '../model/CharacterIndex.js'
+import type { CharacterRecord } from '../model/CharacterIndex.js'
 import { hasAvatar } from '../model/AvatarStore.js'
 import { characterFace } from '../model/IconResolver.js'
 import { miaoFileUrl } from '../model/MiaoRes.js'
@@ -87,4 +88,122 @@ export function tagViews (team: { tags?: string[], confirm?: boolean }): string[
   const tags = [...(team.tags || [])]
   if (team.confirm === false) tags.unshift('未审核')
   return tags
+}
+
+/* ------------------------------------------------------------------ *
+ * 金数拆分（2026-12-05：五星武器精炼反推）
+ *
+ * 站点口径：五星角色 = 1 + 命座，四星角色与旅行者 = 0，五星武器 = 精炼等级。
+ * 因此「整队五星武器精炼合计」= 总金数 − 角色金数，无需站点提供武器字段。
+ * 拆不准一律返回 null（模板写 `?`，不用 `—`：页面字体里与汉字「一」同形）。
+ * ------------------------------------------------------------------ */
+
+/** 五星武器精炼合计上限：精1..精5 × 4 人 */
+export const MAX_WEAPON_GOLD = 20
+
+/** 「48 金」是站点的满配标记，不是真实金数，不能反推 */
+export const MAX_COST_SENTINEL = 48
+
+/** 归一化命中表（别名也算，`memberIs` 的语义；惰性建一次） */
+let charIndexCache: { count: number, map: Map<string, CharacterRecord> } | null = null
+
+function indexOfCharacters (): Map<string, CharacterRecord> {
+  const list = characters()
+  if (!charIndexCache || charIndexCache.count !== list.length) {
+    const map = new Map<string, CharacterRecord>()
+    for (const record of list) {
+      for (const key of [record.name, ...(record.alias || [])]) {
+        const k = String(key ?? '').trim().toLowerCase()
+        if (k && !map.has(k)) map.set(k, record)
+      }
+    }
+    charIndexCache = { count: list.length, map }
+  }
+  return charIndexCache.map
+}
+
+/**
+ * 榜单成员名 → 角色记录，只认**精确命中**（正式名或别名归一化全等）
+ *
+ * 旅行者的变体名（`旅行者·风` 之类）先剥成 `旅行者` 再查。
+ */
+export function exactCharacter (name: unknown): CharacterRecord | null {
+  const base = String(name ?? '').split('·')[0].trim().toLowerCase()
+  if (!base) return null
+  return indexOfCharacters().get(base) || null
+}
+
+/**
+ * 角色金数：五星 = 1 + 命座，四星与旅行者 = 0；查不到返回 null
+ */
+export function characterGold (name: unknown, constellation?: unknown): number | null {
+  const record = exactCharacter(name)
+  if (!record) return null
+  if (record.name === '旅行者' || Number(record.rarity) !== 5) return 0
+  const c = Number(constellation)
+  return 1 + (Number.isFinite(c) && c > 0 ? Math.trunc(c) : 0)
+}
+
+/**
+ * 五星武器金数 = 精炼等级（精1..精5）；参数缺失或越界返回 null
+ */
+export function weaponGold (affix: unknown): number | null {
+  const a = Number(affix)
+  if (!Number.isFinite(a)) return null
+  return Math.min(5, Math.max(1, Math.trunc(a)))
+}
+
+/**
+ * 练度页「参考 DPS」选档用的自算金数：角色金 + 武器金
+ *
+ * 角色表查不到时退回 `1 + 命座`（旧行为），武器无法判定时按 0 计。
+ */
+export function ownGold (charName: unknown, constellation: unknown, weaponAffix: unknown): number {
+  const c = Number(constellation)
+  const charPart = characterGold(charName, c) ?? (1 + (Number.isFinite(c) && c > 0 ? Math.trunc(c) : 0))
+  return charPart + (weaponGold(weaponAffix) ?? 0)
+}
+
+export interface GoldSplit {
+  /** 角色金合计；有成员查不到角色时为 null */
+  charGold: number | null
+  /** 五星武器精炼合计；无法反推时为 null */
+  weaponGold: number | null
+}
+
+/**
+ * 整队金数拆分：总金数 − 角色金 = 五星武器精炼合计
+ *
+ * 以下情况武器栏写 `null`（界面显示 `武?`）：
+ *   - 有成员在角色表里查不到（角色金都算不准）
+ *   - 总金数不是有限数，或是 48 这种「满配」标记
+ *   - 差值越界（负数或超过 20）
+ */
+export function goldSplit (members: TeamMember[] | undefined, cost: unknown): GoldSplit {
+  let charSum = 0
+  for (const m of members || []) {
+    const g = characterGold(m.charId, m.constellation)
+    if (g === null) return { charGold: null, weaponGold: null }
+    charSum += g
+  }
+  const total = Number(cost)
+  if (!Number.isFinite(total)) return { charGold: charSum, weaponGold: null }
+  if (Math.trunc(total) === MAX_COST_SENTINEL) return { charGold: charSum, weaponGold: null }
+  const weapon = Math.trunc(total) - charSum
+  if (weapon < 0 || weapon > MAX_WEAPON_GOLD) return { charGold: charSum, weaponGold: null }
+  return { charGold: charSum, weaponGold: weapon }
+}
+
+/**
+ * 拆分文本：`角20·武7`；任一侧算不出就写 `?`
+ */
+export function goldTextOf (split: GoldSplit): string {
+  const c = split.charGold === null ? '?' : String(split.charGold)
+  const w = split.weaponGold === null ? '?' : String(split.weaponGold)
+  return `角${c}·武${w}`
+}
+
+/** `goldSplit()` + `goldTextOf()` 的合并写法（文本回退与测试用） */
+export function goldSplitText (members: TeamMember[] | undefined, cost: unknown): string {
+  return goldTextOf(goldSplit(members, cost))
 }

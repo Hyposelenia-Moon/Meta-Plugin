@@ -11,6 +11,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 import YAML from 'yaml'
 import { configDir } from '../dir.js'
 import { MAX_PAGE_SIZE } from './constants.js'
@@ -149,31 +150,32 @@ function deepMerge<T> (base: T, overlay: unknown): T {
 /**
  * 读取配置（文件不存在 / 解析失败 → 全默认值，只告警不抛错）
  *
- * 结果按「路径 + mtime + 大小」缓存：一次查询里 `getPageSize()` / `getProxy()` /
+ * 结果按「路径 + 内容哈希」缓存：一次查询里 `getPageSize()` / `getProxy()` /
  * `getPluginConfig()` 等会问很多次，反复 `readFileSync + YAML.parse` 没有意义。
- * 配置被改写时 mtime 变化 → 自动重新解析；`config.json` 换路径（`META_CONFIG_FILE`）
- * 也包含在 key 里，测试之间不会串。
+ * 用**内容哈希**而不是 mtime —— 编辑器/测试在同一时间粒度内改写同尺寸内容时 mtime 可能不变，
+ * 早期按 mtime 缓存会拿到旧值（2026-12-05 修复 `modules-switch` 偶发失败）。
+ * `config.json` 换路径（`META_CONFIG_FILE`）也包含在 key 里，测试之间不会串。
  */
 let configCache: { key: string, value: MetaConfig } | null = null
 
-function configStamp (): string {
+function readConfigRaw (): { key: string, raw: string | null, error: Error | null } {
+  const file = configFile()
   try {
-    const st = fs.statSync(configFile())
-    return `${configFile()}|${st.mtimeMs}|${st.size}`
-  } catch {
-    return `${configFile()}|missing`
+    const raw = fs.readFileSync(file, 'utf8')
+    return { key: `${file}|${createHash('sha1').update(raw).digest('hex')}`, raw, error: null }
+  } catch (err) {
+    return { key: `${file}|missing`, raw: null, error: (err as NodeJS.ErrnoException)?.code === 'ENOENT' ? null : err as Error }
   }
 }
 
 export function loadConfig (): MetaConfig {
-  const key = configStamp()
+  const { key, raw, error } = readConfigRaw()
   if (configCache && configCache.key === key) return configCache.value
 
   let value: MetaConfig
   try {
-    const file = configFile()
-    const raw = key.endsWith('|missing') ? {} : (YAML.parse(fs.readFileSync(file, 'utf8')) || {})
-    value = deepMerge(defaultConfig, raw)
+    if (error) throw error
+    value = deepMerge(defaultConfig, raw === null ? {} : (YAML.parse(raw) || {}))
   } catch (err) {
     logger?.warn(`[Meta] 配置解析失败，按默认值处理：${(err as Error).message}`)
     value = deepMerge(defaultConfig, {})

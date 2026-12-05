@@ -52,4 +52,18 @@ const cfg2 = await import(`${mod('components/config.js')}?fresh=1`)
 check('配置文件缺失时回落默认值', cfg2.getPluginConfig().dpsPageSize === defaultConfig.dpsPageSize)
 check('缺失时 priority 为 8000', cfg2.getPluginConfig().priority === 8000)
 
+// ---- 缓存键是内容哈希：同 mtime、同大小也要刷新（2026-12-05 修 modules-switch 偶发失败） ----
+{
+  process.env.META_CONFIG_FILE = cfgFile
+  const stamp = new Date('2026-01-01T00:00:00Z')
+  fs.writeFileSync(cfgFile, 'priority: 8000\ndpsPageSize: 5\n', 'utf8')
+  fs.utimesSync(cfgFile, stamp, stamp)
+  check('内容缓存：首次读到 priority 8000', getPluginConfig().priority === 8000)
+
+  // 与上一行**逐字节等长**，只改一个数字；mtime 再压回同一个值
+  fs.writeFileSync(cfgFile, 'priority: 8001\ndpsPageSize: 5\n', 'utf8')
+  fs.utimesSync(cfgFile, stamp, stamp)
+  check('内容缓存：同 mtime/同大小但内容变了 → 刷新到 8001', getPluginConfig().priority === 8001)
+}
+
 finish()

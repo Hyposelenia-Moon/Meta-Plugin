@@ -14,6 +14,7 @@ import type { CharacterRecord } from '../model/CharacterIndex.js'
 import { getPageSize } from '../components/config.js'
 import { MAX_PAGE_SIZE, damageText } from '../components/constants.js'
 import { cacheStamp, ensureRowAvatars, resolveChar } from './queryPipeline.js'
+import { goldSplit, goldTextOf } from './teamView.js'
 import { memberViews, tagViews } from './teamView.js'
 import type { ViewRow } from './formatText.js'
 
@@ -200,19 +201,25 @@ export function sortTeams (teams: TeamRecord[] | undefined, sort = 'damage'): Te
 
 /** 组装单行的视图数据（名次从 `startRank` 连续编号） */
 export function buildRows (teams: TeamRecord[] | undefined, startRank = 1): ViewRow[] {
-  return (teams || []).map((team, i) => ({
-    rank: startRank + i,
-    damage: team.damage,
-    damageText: damageText(team.damage),
-    cost: team.cost,
-    limitcost: team.limitcost,
-    normalcost: team.normalcost,
-    tags: tagViews(team),
-    clean: team.clean,
-    lvl: team.lvl,
-    video: team.video,
-    chars: memberViews(team.members)
-  }))
+  return (teams || []).map((team, i) => {
+    const split = goldSplit(team.members, team.cost)
+    return {
+      rank: startRank + i,
+      damage: team.damage,
+      damageText: damageText(team.damage),
+      cost: team.cost,
+      limitcost: team.limitcost,
+      normalcost: team.normalcost,
+      charGold: split.charGold,
+      weaponGold: split.weaponGold,
+      goldText: goldTextOf(split),
+      tags: tagViews(team),
+      clean: team.clean,
+      lvl: team.lvl,
+      video: team.video,
+      chars: memberViews(team.members)
+    }
+  })
 }
 
 /**

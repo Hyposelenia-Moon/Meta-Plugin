@@ -1323,5 +1323,45 @@
     "rarity": 5,
     "element": "Anemo",
     "character_id": 10000143
+  },
+  {
+    "name": "米提亚",
+    "alias": [
+      "Mitya",
+      "米提亚"
+    ],
+    "rarity": 5,
+    "element": "Electro",
+    "character_id": 10000136
+  },
+  {
+    "name": "瓦列里",
+    "alias": [
+      "Valeriy",
+      "瓦列里"
+    ],
+    "rarity": 4,
+    "element": "Electro",
+    "character_id": 10000137
+  },
+  {
+    "name": "达妮卡",
+    "alias": [
+      "Danica",
+      "达妮卡"
+    ],
+    "rarity": 5,
+    "element": "Electro",
+    "character_id": 10000147
+  },
+  {
+    "name": "安娜丝塔夏",
+    "alias": [
+      "Anastasya",
+      "安娜丝塔夏"
+    ],
+    "rarity": 5,
+    "element": "Cryo",
+    "character_id": 10000149
   }
 ]

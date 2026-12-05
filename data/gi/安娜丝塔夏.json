@@ -8,7 +8,7 @@
   "presets": [
     {
       "id": "default",
-      "name": "默认",
+      "name": "输出",
       "role": "dps",
       "match": {},
       "weights": {
@@ -135,11 +135,6 @@
           },
           {
             "label": null,
-            "k": "暴击率",
-            "v": "36%"
-          },
-          {
-            "label": null,
             "k": "暴击伤害",
             "v": "220%"
           }
@@ -148,12 +143,12 @@
           {
             "name": "二命",
             "index": 2,
-            "text": "全队爆伤，主c大权与擢升"
+            "text": "大权伤害"
           },
           {
             "name": "六命",
             "index": 6,
-            "text": "摔炮，擢升"
+            "text": "第三段摔炮，自身伤害擢升"
           }
         ],
         "teams": [
@@ -178,21 +173,170 @@
               }
             ],
             "text": ""
+          }
+        ]
+      },
+      "topConstellations": []
+    },
+    {
+      "id": "preset-1796474215150-ohqk4",
+      "name": "辅助",
+      "role": "support",
+      "match": {},
+      "weights": {
+        "artifact": 0,
+        "panel": 45,
+        "weapon": 25,
+        "talent": 25
+      },
+      "meta": {
+        "建议等级": "90级",
+        "定位": "星体系辅助"
+      },
+      "v2": {
+        "weapons": [
+          {
+            "label": null,
+            "tier": null,
+            "sep": " > ",
+            "items": [
+              {
+                "name": "柔风游弦",
+                "ref": "weapon:柔风游弦"
+              },
+              {
+                "name": "终末嗟叹之诗",
+                "ref": "weapon:终末嗟叹之诗"
+              }
+            ]
+          }
+        ],
+        "artifacts": [
+          {
+            "kind": "preferred",
+            "label": "推荐",
+            "sep": " / ",
+            "sets": [
+              {
+                "name": "肇史之遗",
+                "ref": "artifact:肇史之遗"
+              },
+              {
+                "name": "影中沉凝的幻灭",
+                "ref": "artifact:影中沉凝的幻灭"
+              }
+            ]
           },
           {
-            "label": "星超导",
+            "kind": "optional",
+            "label": "可选",
+            "sep": " > ",
+            "sets": [
+              {
+                "name": "昔日宗室之仪",
+                "ref": "artifact:昔日宗室之仪"
+              }
+            ]
+          }
+        ],
+        "talents": [
+          {
+            "kind": "priority",
+            "order": [
+              {
+                "name": "A",
+                "level": 1,
+                "ref": "talent:A"
+              },
+              {
+                "name": "E",
+                "level": 10,
+                "crown": true,
+                "ref": "talent:E"
+              },
+              {
+                "name": "Q",
+                "level": 10,
+                "crown": true,
+                "ref": "talent:Q"
+              }
+            ],
+            "raw": "A1 E10 Q10"
+          },
+          {
+            "kind": "crown",
+            "items": [
+              {
+                "name": "E",
+                "level": 10,
+                "crown": true,
+                "ref": "talent:E"
+              },
+              {
+                "name": "Q",
+                "level": 10,
+                "crown": true,
+                "ref": "talent:Q"
+              }
+            ]
+          }
+        ],
+        "panels": [
+          {
+            "label": null,
+            "k": "攻击力",
+            "v": "2600"
+          },
+          {
+            "label": null,
+            "k": "暴击伤害",
+            "v": "220%"
+          }
+        ],
+        "constellations": [
+          {
+            "name": "二命",
+            "index": 2,
+            "text": "全队爆伤与擢升"
+          }
+        ],
+        "teams": [
+          {
+            "label": "米提亚",
+            "members": [
+              {
+                "name": "米提亚",
+                "ref": "character:米提亚"
+              },
+              {
+                "name": "奥黛塔",
+                "ref": "character:奥黛塔"
+              },
+              {
+                "name": "安娜丝塔夏",
+                "ref": "character:安娜丝塔夏"
+              },
+              {
+                "name": "达妮卡",
+                "ref": "character:达妮卡"
+              }
+            ],
+            "text": ""
+          },
+          {
+            "label": "木偶",
             "members": [
               {
                 "name": "桑多涅",
                 "ref": "character:桑多涅"
               },
               {
-                "name": "达妮卡",
-                "ref": "character:达妮卡"
-              },
-              {
                 "name": "奥黛塔",
                 "ref": "character:奥黛塔"
+              },
+              {
+                "name": "达妮卡",
+                "ref": "character:达妮卡"
               },
               {
                 "name": "安娜丝塔夏",
@@ -202,19 +346,19 @@
             "text": ""
           },
           {
-            "label": "星扩散",
+            "label": "薇斯纳",
             "members": [
               {
                 "name": "薇斯纳",
                 "ref": "character:薇斯纳"
               },
               {
-                "name": "沃雅妮莎",
-                "ref": "character:沃雅妮莎"
-              },
-              {
                 "name": "奥黛塔",
                 "ref": "character:奥黛塔"
+              },
+              {
+                "name": "沃雅妮莎",
+                "ref": "character:沃雅妮莎"
               },
               {
                 "name": "安娜丝塔夏",

@@ -363,6 +363,14 @@
   color: var(--muted);
 }
 
+/* ===== 金数拆分 .cost-split（角N·武N，2026-12-05） ===== */
+.cost-split {
+  font-size: 15px;
+  color: var(--muted-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ===== 标签区 .rank-tags（占用剩余宽度，自动换行） ===== */
 .rank-tags {
   flex: 1 1 auto;

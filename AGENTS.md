@@ -10,7 +10,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 - **源码**：`src/` → `tsc` → `lib/`（目录结构一致）。
 - **分层**：`src/apps/`（命令薄壳）→ `src/modules/`（业务与查询）→ `src/model/`（外部适配：miao / mhydps / 本仓库商店 / Atlas 探测）→ `src/components/`（纯函数与常量，零 I/O，套件直接 import 编译产物）。
 - **维护者区**（ESM JS，不参与编译）：`data/`（攻略数据本体 + `_index.json` / `_order.json`）、`scripts/`（Word→JSON→页面流水线、编辑器服务、自检）、`templates/`、`resources/`（页面模板、编辑器前端、字体、背景图）、`tool/`（背景图裁剪与对比度脚本）。
-- **常用命令**：`pnpm build`、`pnpm test`（64 套）、`pnpm check`。
+- **常用命令**：`pnpm build`、`pnpm test`（65 套）、`pnpm check`。
 - **数据准备**：主文档 → `node scripts/parse-docx.mjs`；索引 `node scripts/build-index.mjs`；页面 `build-html.mjs` / `build-doc.mjs`。
 
 ### 快速参考
@@ -19,7 +19,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 |---|---|---|---|
 | 角色攻略 | `Meta攻略`（**-100000**，写死） | `#胡桃攻略` / `#芙宁娜攻略 辅助` | 后缀式；单预设直返、多预设列用法；Atlas 别名可用；早于 Atlas 快捷入口(-99999) |
 | 帮助（两小一大） | `Meta攻略帮助`（-100000） | `#meta`（总）/ `#攻略帮助`（=`#攻略`/`#攻略说明`）/ `#DPS帮助` | 三条规则同一 handler；图失败回落同源文本 |
-| DPS（含角色档位视图） | `MetaDPS`（8000+0） | `#DPS [角色] [金数\|总榜] [标签] [主C] [绿玩] [页N]`（**`#` 必填**，不再接受 `榜` 后缀） | 2026-10-15 合并原 `#胡桃dps`；2026-10-17 重定分档；**2026-10-27**：裸 `#DPS` = 全库各金档（每档 6/5/4 条）；`总榜` = 平铺总榜；`12金` / `9-12金` = 该金数平铺前 10；`#DPS 胡桃` 仍为角色档位，`胡桃 12金` 改平铺前 10；裸词 `dps` 不再认领 |
+| DPS（含角色档位视图） | `MetaDPS`（8000+0） | `#DPS [角色] [金数\|总榜] [标签] [主C] [绿玩] [页N]`（**`#` 必填**，不再接受 `榜` 后缀） | 2026-10-15 合并原 `#胡桃dps`；2026-10-17 重定分档；**2026-10-27**：裸 `#DPS` = 全库各金档（每档 6/5/4 条）；`总榜` = 平铺总榜；`12金` / `9-12金` = 该金数平铺前 10；`#DPS 胡桃` 仍为角色档位，`胡桃 12金` 改平铺前 10；裸词 `dps` 不再认领；**2026-12-05** 起每行金数下多一行 `角N·武N`（见下「金数拆分」） |
 | 危战分档 | `Meta危战档位`（8000-5） | `#危战 <版本/首领/角色> n6\|n7` | n6/n7 **剥离**，档位必填；裸 `#危战` 是 miao 的命令，不认领；单档最多列 **10** 条，页头**不渲染副标题行**；排序 **金数升序 → 同金数耗时升序**（2026-10-17，n7/n6 同口径） |
 | 练度提升指南 | `Meta练度提升指南`（8000-5） | `#练度查询 胡桃` / `#练度查询 芙宁娜 辅助` | 攻略预设目标 × 当前配装（**不带 UID**）；miao 激活规则匹配预设，各预设独立维度与权重 |
 | 视频名次（**后缀式**） | 随 `rank` / `raidTiers`（无独立 app） | `#DPS 刻晴 48金视频1` / `#危战 矮灵 n7 视频3` | 原 `#视频` / `#危战视频` 前缀式与 `video` app **已废除**（用户 2026-10-15 定）；「视频名次」模块开关保留，在后缀分发处拦截 |
@@ -36,6 +36,13 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 > 补图结果进 `AvatarStore.avatarFillStatus()`（`network-off` / `all-cached` / `done` / `no-targets` + 成败张数 + 首条错误），
 > `#meta状态` 据此写「上次补图：…」，失败时 `logger.warn` 不再静默。偏差 B21 由 `test/mhydps-parity.test.mjs` 抹掉 `faceSrc`、
 > 兜底板子由 `test/avatar-fallback.test.mjs` 钉住。
+
+> **金数拆分（2026-12-05）**：榜单每行金数下多一行 `角N·武N` —— 角色金（五星 `1+命座`、四星与旅行者 0）
+> + 五星武器精炼合计（站点 `/api/teams` 不提供武器字段，按 `总金数 − 角色金` 反推）。
+> 拆不准一律写 `?`：`48 金`是满配标记、有成员查不到角色、差值越界（负数或超过 20）。
+> 口径函数全在 `src/modules/teamView.ts`（`goldSplit` / `goldTextOf` / `ownGold` / `MAX_COST_SENTINEL`），
+> 模板只在 `row.goldText` 存在时渲染 `.cost-split`（`rank.html` / `char-dps.html`），文本回退 `（限…｜角…·武…）` 由 `formatText.costTail()` 拼、危战不带；
+> 练度页「参考 DPS」的起点金档改用 `ownGold()`（角色金 + 精炼等级）。偏差 B22 由 `test/mhydps-parity.test.mjs` 抹掉三个新键，口径由 `test/weapon-gold.test.mjs` 钉住。
 
 > 本插件业务命令的 priority = `config.priority`（默认 8000）+ 各命令偏移；偏移与文案的唯一来源是 `src/components/constants.ts` 的 `COMMANDS`。
 
@@ -143,7 +150,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 ## 测试
 
 ```bash
-pnpm build && pnpm test     # 64 套；任意 cwd 可跑、不发真实网络、缺前置自动跳过
+pnpm build && pnpm test     # 65 套；任意 cwd 可跑、不发真实网络、缺前置自动跳过
 ```
 
 - 缺 bot / miao 时渲染类套件自动跳过；设 `META_MIAO_DIR` / `META_ATLAS_DIR` 指向真实资源可启用更严断言。

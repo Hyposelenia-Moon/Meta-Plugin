@@ -37,7 +37,7 @@ function charDpsText (result: CharDpsResult): string {
     for (const row of tier.rows) {
       const team = row.chars.map(c => `${c.name}${c.constellation ? `C${c.constellation}` : ''}`).join(' + ')
       const tags = [...(row.tags || []), row.clean ? '绿玩' : '', row.lvl ? '满级' : ''].filter(Boolean).join('/')
-      lines.push(`  ${row.rank}. ${team} — ${row.damageText || row.damage || '—'}｜限${row.limitcost}/常${row.normalcost}` + (tags ? `｜${tags}` : ''))
+      lines.push(`  ${row.rank}. ${team} — ${row.damageText || row.damage || '—'}｜限${row.limitcost}/常${row.normalcost}` + (row.goldText ? `｜${row.goldText}` : '') + (tags ? `｜${tags}` : ''))
     }
   }
   if (!result.tiers.length) lines.push('没有查询到该角色的配队记录')
@@ -52,7 +52,7 @@ function costTiersText (result: CostTiersResult): string {
     for (const row of tier.rows) {
       const team = row.chars.map(c => `${c.name}${c.constellation ? `C${c.constellation}` : ''}`).join(' + ')
       const tags = [...(row.tags || []), row.clean ? '绿玩' : '', row.lvl ? '满级' : ''].filter(Boolean).join('/')
-      lines.push(`  ${row.rank}. ${team} — ${row.damageText || row.damage || '—'}｜限${row.limitcost}/常${row.normalcost}` + (tags ? `｜${tags}` : ''))
+      lines.push(`  ${row.rank}. ${team} — ${row.damageText || row.damage || '—'}｜限${row.limitcost}/常${row.normalcost}` + (row.goldText ? `｜${row.goldText}` : '') + (tags ? `｜${tags}` : ''))
     }
   }
   if (!result.tiers.length) lines.push('没有查询到配队记录')

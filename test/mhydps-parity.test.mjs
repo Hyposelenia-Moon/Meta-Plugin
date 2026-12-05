@@ -83,8 +83,13 @@ const strip = (r) => {
    * 偏差 B21（2026-11-26）：成员视图新增 `faceSrc`（站点立绘缺失时的本地兜底头像，
    * 见 `modules/teamView.ts`）。它依赖本机 miao/Atlas 资源是否存在，不属于合并前的口径，
    * 同样抹掉再比；兜底板子由 `test/avatar-fallback.test.mjs` 专门钉住。
+   *
+   * 偏差 B22（2026-12-05）：榜单行新增金数拆分 `charGold` / `weaponGold` / `goldText`
+   * （五星武器精炼反推，见 `modules/teamView.ts` 的 `goldSplit`）。口径由 `test/weapon-gold.test.mjs` 钉住，
+   * 这里同样抹掉再比；文本回退里的 `｜角…·武…` 只在有拆分数据时出现，快照没有该字段 → 文本段不变。
    */
-  const drop = (k, v) => (k === 'ageMs' || k === 'faceSrc' ? undefined : v)
+  const GOLD_SPLIT_KEYS = new Set(['charGold', 'weaponGold', 'goldText'])
+  const drop = (k, v) => (k === 'ageMs' || k === 'faceSrc' || GOLD_SPLIT_KEYS.has(k) ? undefined : v)
   const { tags: _tags, ...rest } = JSON.parse(JSON.stringify(r, drop))
   return blankVideo(rest)
 }

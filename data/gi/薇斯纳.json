@@ -11,6 +11,12 @@
       "name": "默认",
       "role": "dps",
       "match": {},
+      "weights": {
+        "artifact": 45,
+        "panel": 0,
+        "weapon": 25,
+        "talent": 25
+      },
       "meta": {
         "建议等级": "90级",
         "定位": "星扩散主C",
@@ -232,8 +238,8 @@
                 "ref": "character:奥黛塔"
               },
               {
-                "name": "珐露珊 / 旅行者·冰",
-                "ref": "character:珐露珊"
+                "name": "安娜丝塔夏",
+                "ref": "character:安娜丝塔夏"
               }
             ],
             "text": ""
@@ -254,14 +260,15 @@
                 "ref": "character:奥黛塔"
               },
               {
-                "name": "迪奥娜",
-                "ref": "character:迪奥娜"
+                "name": "珐露珊 / 迪奥娜",
+                "ref": "character:珐露珊"
               }
             ],
             "text": ""
           }
         ]
-      }
+      },
+      "topConstellations": []
     }
   ]
 }

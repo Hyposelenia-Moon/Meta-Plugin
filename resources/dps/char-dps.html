@@ -101,6 +101,7 @@
             <div class="cost-box">
               <div class="cost-value">{{if row.cost || row.cost === 0}}{{row.cost}}{{else}}—{{/if}}</div>
               <div class="cost-sub">限{{if row.limitcost || row.limitcost === 0}}{{row.limitcost}}{{else}}0{{/if}}/常{{if row.normalcost || row.normalcost === 0}}{{row.normalcost}}{{else}}0{{/if}}</div>
+              {{if row.goldText}}<div class="cost-split">{{row.goldText}}</div>{{/if}}
             </div>
 
             <div class="rank-tags">

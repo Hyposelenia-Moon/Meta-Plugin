@@ -11,6 +11,12 @@
       "name": "默认",
       "role": "dps",
       "match": {},
+      "weights": {
+        "artifact": 45,
+        "panel": 0,
+        "weapon": 25,
+        "talent": 25
+      },
       "meta": {
         "建议等级": "90级",
         "定位": "冰星超导主C",
@@ -205,16 +211,16 @@
                 "ref": "character:桑多涅"
               },
               {
-                "name": "八重神子",
-                "ref": "character:八重神子"
-              },
-              {
                 "name": "奥黛塔",
                 "ref": "character:奥黛塔"
               },
               {
-                "name": "爱可菲 / 尼可",
-                "ref": "character:爱可菲"
+                "name": "达妮卡",
+                "ref": "character:达妮卡"
+              },
+              {
+                "name": "安娜丝塔夏",
+                "ref": "character:安娜丝塔夏"
               }
             ],
             "text": ""
@@ -227,22 +233,23 @@
                 "ref": "character:桑多涅"
               },
               {
-                "name": "阿罗夏",
+                "name": "奥黛塔",
+                "ref": "character:奥黛塔"
+              },
+              {
+                "name": "达妮卡",
+                "ref": "character:达妮卡"
+              },
+              {
+                "name": "阿罗夏 / 沃雅妮莎 / 尼可",
                 "ref": "character:阿罗夏"
-              },
-              {
-                "name": "七七 / 迪奥娜",
-                "ref": "character:七七"
-              },
-              {
-                "name": "希诺宁 / 砂糖 / 沃雅妮莎",
-                "ref": "character:希诺宁"
               }
             ],
             "text": ""
           }
         ]
-      }
+      },
+      "topConstellations": []
     }
   ]
 }
