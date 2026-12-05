@@ -39,7 +39,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 
 > **金数拆分（2026-12-05）**：榜单每行金数下多一行 `角N·武N` —— 角色金（五星 `1+命座`、四星与旅行者 0）
 > + 五星武器精炼合计（站点 `/api/teams` 不提供武器字段，按 `总金数 − 角色金` 反推）。
-> 拆不准一律写 `?`：`48 金`是满配标记、有成员查不到角色、差值越界（负数或超过 20）。
+> `48 金`是理论上限（4 人满命 28 + 4 把精 5 共 20），仍照常拆；拆不准一律写 `?`：有成员查不到角色、差值越界（负数或超过 20）。
 > 口径函数全在 `src/modules/teamView.ts`（`goldSplit` / `goldTextOf` / `ownGold` / `MAX_COST_SENTINEL`），
 > 模板只在 `row.goldText` 存在时渲染 `.cost-split`（`rank.html` / `char-dps.html`），文本回退 `（限…｜角…·武…）` 由 `formatText.costTail()` 拼、危战不带；
 > 练度页「参考 DPS」的起点金档改用 `ownGold()`（角色金 + 精炼等级）。偏差 B22 由 `test/mhydps-parity.test.mjs` 抹掉三个新键，口径由 `test/weapon-gold.test.mjs` 钉住。

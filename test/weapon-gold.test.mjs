@@ -7,7 +7,7 @@
  *
  * 本套件钉住三件事：
  *   1. 口径函数本身（角色表精确命中、四星/旅行者 0 金、精炼夹取 1..5）；
- *   2. 拆不准的情形一律 `null`（48 金满配标记、查不到角色、差值越界）；
+ *   2. 拆不准的情形一律 `null`（查不到角色、差值越界）；48 金是上限、仍照常拆；
  *   3. 视图与文本确实带上了拆分（页面第三行 / 文本 `（限…｜角…·武…）`）。
  */
 import path from 'node:path'
@@ -26,7 +26,6 @@ const members = (list) => list.map(([charId, constellation]) => ({ charId, const
 
 // ---------- 1. 常量 ----------
 push('五星武器精炼合计上限 20', TV.MAX_WEAPON_GOLD, 20)
-push('满配标记 48（不能反推）', TV.MAX_COST_SENTINEL, 48)
 
 // ---------- 2. 角色精确命中（正式名 / 别名 / 旅行者变体） ----------
 push('正式名：胡桃', TV.exactCharacter('胡桃')?.name, '胡桃')
@@ -75,7 +74,9 @@ const team = {
 // 角色金 = 5 + 0 + 5 + 1 = 11
 const split = TV.goldSplit(team.members, team.cost)
 push('正常拆分：角色金 11 / 武器金 5', [split.charGold, split.weaponGold], [11, 5])
-push('48 金满配标记：武器写 null', TV.goldSplit(team.members, TV.MAX_COST_SENTINEL), { charGold: 11, weaponGold: null })
+const maxed = members([['胡桃', 6], ['夜兰', 6], ['钟离', 6], ['枫原万叶', 6]])
+push('48 金（上限）：4 人满命 + 4 把精 5 → 角28·武20', TV.goldSplit(maxed, 48), { charGold: 28, weaponGold: 20 })
+push('48 金但角色金只有 14（新角色未计金等）：差值 34 越界 → 武?', TV.goldSplit(members([['胡桃', 6], ['夜兰', 6]]), 48), { charGold: 14, weaponGold: null })
 push('有成员查不到角色：两侧都 null', TV.goldSplit(members([['胡桃', 4], ['这个角色不存在', 0]]), 16), { charGold: null, weaponGold: null })
 push('差值为负：武器写 null', TV.goldSplit(team.members, 3), { charGold: 11, weaponGold: null })
 push('差值超过 20：武器写 null', TV.goldSplit(members([['胡桃', 0], ['行秋', 6], ['夜兰', 0], ['钟离', 0]]), 40), { charGold: 3, weaponGold: null })

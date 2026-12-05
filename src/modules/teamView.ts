@@ -101,9 +101,6 @@ export function tagViews (team: { tags?: string[], confirm?: boolean }): string[
 /** 五星武器精炼合计上限：精1..精5 × 4 人 */
 export const MAX_WEAPON_GOLD = 20
 
-/** 「48 金」是站点的满配标记，不是真实金数，不能反推 */
-export const MAX_COST_SENTINEL = 48
-
 /** 归一化命中表（别名也算，`memberIs` 的语义；惰性建一次） */
 let charIndexCache: { count: number, map: Map<string, CharacterRecord> } | null = null
 
@@ -174,9 +171,10 @@ export interface GoldSplit {
 /**
  * 整队金数拆分：总金数 − 角色金 = 五星武器精炼合计
  *
- * 以下情况武器栏写 `null`（界面显示 `武?`）：
+ * 总金数 48 是理论上限（4 人 × 7 金 + 4 把精 5），仍是可拆的真实金数，
+ * 照常按差值算武器；只有下列情况武器栏写 `null`（界面显示 `武?`）：
  *   - 有成员在角色表里查不到（角色金都算不准）
- *   - 总金数不是有限数，或是 48 这种「满配」标记
+ *   - 总金数不是有限数
  *   - 差值越界（负数或超过 20）
  */
 export function goldSplit (members: TeamMember[] | undefined, cost: unknown): GoldSplit {
@@ -188,7 +186,6 @@ export function goldSplit (members: TeamMember[] | undefined, cost: unknown): Go
   }
   const total = Number(cost)
   if (!Number.isFinite(total)) return { charGold: charSum, weaponGold: null }
-  if (Math.trunc(total) === MAX_COST_SENTINEL) return { charGold: charSum, weaponGold: null }
   const weapon = Math.trunc(total) - charSum
   if (weapon < 0 || weapon > MAX_WEAPON_GOLD) return { charGold: charSum, weaponGold: null }
   return { charGold: charSum, weaponGold: weapon }
