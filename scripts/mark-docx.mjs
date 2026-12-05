@@ -88,6 +88,9 @@ export function loadRefs () {
     let d
     try { d = readJson(path.join(giDir, f)) } catch { continue }
     const v2 = d.v2 ?? {}
+    // 名册同时覆盖旧版扁平结构与 schema:3 的 presets[]（2026-10-29 起 data/gi 全为多预设，
+    // 只看 d.v2 会让武器/圣遗物/配队三类名册为空、落盘标记恒为 0）。
+    const v2List = [v2, ...(Array.isArray(d.presets) ? d.presets.map(p => p?.v2 ?? {}) : [])]
     const add = (type, ref, where) => {
       if (!ref) return
       const { type: t, name } = parseRef(ref)
@@ -98,9 +101,11 @@ export function loadRefs () {
       if (rec.samples.length < 3) rec.samples.push(`${d.name ?? f} · ${where}`)
       byType[type].set(key, rec)
     }
-    for (const row of v2.weapons ?? []) for (const it of row.items ?? []) add('weapon', it.ref, '武器推荐')
-    for (const row of v2.artifacts ?? []) for (const it of row.sets ?? []) add('artifact', it.ref, '圣遗物推荐')
-    for (const row of v2.teams ?? []) for (const it of row.members ?? []) add('character', it.ref, '配队推荐')
+    for (const one of v2List) {
+      for (const row of one.weapons ?? []) for (const it of row.items ?? []) add('weapon', it.ref, '武器推荐')
+      for (const row of one.artifacts ?? []) for (const it of row.sets ?? []) add('artifact', it.ref, '圣遗物推荐')
+      for (const row of one.teams ?? []) for (const it of row.members ?? []) add('character', it.ref, '配队推荐')
+    }
   }
   const names = (type) => [...byType[type].values()].map(r => r.name).sort((a, b) => b.length - a.length || a.localeCompare(b))
   return {
@@ -252,6 +257,9 @@ export function markLine (line, section, refs, counters) {
     let m = text.match(/^(第[一二三四五六1-6][档挡])([:：])([\s\S]*)$/)
     if (m) markWeaponItems(m[3], lead + m[1].length + m[2].length, add, refs)
     else if ((m = text.match(/^([^：:]{1,12})([:：])([\s\S]*)$/)) && m[3].trim()) markWeaponItems(m[3], lead + m[1].length + m[2].length, add, refs)
+    // 裸行（无标签/档位前缀）：导出侧允许 `A > B` 这种写法，标记器按同一套判定补标记
+    // （`markWeaponItems` 只包已知武器名，说明文字不会被误包）。
+    else markWeaponItems(text, lead, add, refs)
   } else if (section === '圣遗物推荐') {
     let m = text.match(/^(首选|次选|可选|过渡|套装)([:：])([\s\S]*)$/)
     if (m) markArtifactItems(m[3], lead + m[1].length + m[2].length, add, refs)
@@ -272,6 +280,11 @@ export function markLine (line, section, refs, counters) {
       if (parts.length >= 2 && hit >= Math.max(1, Math.floor(parts.length / 2))) {
         markMembers(value, lead + m[1].length + m[2].length, add, refs)
       }
+    } else {
+      // 裸行（label 为空）：导出侧会写 `A + B + C`，判定与 parseMembers 对齐（≥2 段、≥1 个已知角色名）
+      const parts = text.split(MEMBER_SEP_RE).map(x => x.trim()).filter(Boolean)
+      const hit = parts.filter(x => refs.charactersSet.has(x)).length
+      if (parts.length >= 2 && hit >= 1) markMembers(text, lead, add, refs)
     }
   }
 

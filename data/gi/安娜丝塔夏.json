@@ -9,11 +9,11 @@
     {
       "id": "default",
       "name": "输出",
-      "role": "dps",
+      "role": "support",
       "match": {},
       "weights": {
-        "artifact": 45,
-        "panel": 0,
+        "artifact": 0,
+        "panel": 45,
         "weapon": 25,
         "talent": 25
       },
@@ -298,6 +298,11 @@
             "name": "二命",
             "index": 2,
             "text": "全队爆伤与擢升"
+          },
+          {
+            "name": "六命",
+            "index": 6,
+            "text": "摔炮与全队擢升"
           }
         ],
         "teams": [
@@ -324,7 +329,7 @@
             "text": ""
           },
           {
-            "label": "木偶",
+            "label": "桑多涅",
             "members": [
               {
                 "name": "桑多涅",

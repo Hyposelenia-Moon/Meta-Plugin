@@ -608,18 +608,34 @@ export function parseBlock (lines, index, { fillMainPlaceholder = true } = {}) {
     if (takeNote()) continue
 
     if (section === '武器推荐') {
-      const tier = line.match(/^第([一二三四五六1-6])[档挡][:：]\s*(.*)$/)
+      // 结构匹配一律在**去掉引用标记**的文本上做：标记形如 `[[w:名称]]`，其中 `w:` 会被
+      // 「标签：值」正则误当成标签（标签变成 `[[w`、条目变成 `名称]]`），往返校验因此判定
+      // 「标记后语义变了」而撤回全部标记（2026-12-05 定位：裸行 100% 丢标记）。
+      const plain = stripMarks(line)
+      const tier = plain.match(/^第([一二三四五六1-6])[档挡][:：]\s*(.*)$/)
       if (tier) {
         const { items, sep } = splitWeaponItems(tier[2])
         if (!items.length) continue
         data.v2.weapons.push({ label: null, tier: CN_TIER[tier[1]] ?? null, sep, items: items.map(t => parseWeaponItem(t, index)) })
         continue
       }
-      const labeled = line.match(/^([^：:]{1,12})[:：]\s*(.*)$/)
+      const labeled = plain.match(/^([^：:]{1,12})[:：]\s*(.*)$/)
       if (labeled && labeled[2].trim()) {
         const { items, sep } = splitWeaponItems(labeled[2])
         if (items.length) {
           data.v2.weapons.push({ label: labeled[1].trim(), tier: null, sep, items: items.map(t => parseWeaponItem(t, index)) })
+          continue
+        }
+      }
+      // 裸行（label 与 tier 都为空）：导出侧 renderWeaponRow / build-docx 的 renderRow 允许这种写法
+      // （数据里 `{label:null, tier:null}` 的行会渲染成 `A > B`），解析器必须读得回来，
+      // 否则 docx → data 往返校验直接判「未识别行」。判定要求「确有兵器分隔符（≥2 档）」
+      // 或「整行就是一件已知武器」，避免把段内说明文字吃成武器行。
+      const bare = splitWeaponItems(plain)
+      const bareNames = bare.items.map(t => splitNameNote(t).name)
+      if (bare.items.length >= 2 || bareNames.some(n => (index.weapons ?? []).includes(n))) {
+        if (bare.items.length) {
+          data.v2.weapons.push({ label: null, tier: null, sep: bare.sep, items: bare.items.map(t => parseWeaponItem(t, index)) })
           continue
         }
       }
@@ -776,7 +792,9 @@ export function parseBlock (lines, index, { fillMainPlaceholder = true } = {}) {
     }
 
     if (section === '配队推荐') {
-      const row = line.match(/^([^：:]{1,12})[:：]\s*(.*)$/)
+      // 同武器行：结构匹配在去掉引用标记的文本上做（`[[c:名称]]` 里的 `c:` 会被当成「标签：值」）。
+      const plain = stripMarks(line)
+      const row = plain.match(/^([^：:]{1,12})[:：]\s*(.*)$/)
       if (row) {
         const label = row[1].trim()
         const value = row[2].trim()
@@ -788,6 +806,15 @@ export function parseBlock (lines, index, { fillMainPlaceholder = true } = {}) {
         } else {
           data.v2.teams.push({ label, members: [], text: value })
         }
+        continue
+      }
+      // 裸行（无「标签：」前缀）：导出侧会写出 `A + B + C` 这样的队伍行（label 为空），
+      // 解析器要能读回来。`parseMembers` 已要求含 `+` 且至少 1 个已知角色名，
+      // 段内纯说明文字不会命中。
+      const bareTeam = parseMembers(plain, index)
+      if (bareTeam) {
+        data.v2.teams.push({ label: null, members: bareTeam.members, text: '' })
+        for (const note of bareTeam.notes) data.v2.teams.push({ kind: 'note', text: note })
         continue
       }
       un(); continue

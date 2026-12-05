@@ -69,6 +69,7 @@ pnpm check     # 仅类型检查
 动手前请先读 [AGENTS.md](./AGENTS.md)（分层、快速参考与硬约束）、[docs/改动传播清单.md](./docs/改动传播清单.md)（改一处要同步哪些消费者）、[docs/测试.md](./docs/测试.md)（测试与 CI）。
 
 - 改 `src/` 必须同批提交 `lib/`；CI 会校验构建产物与源码一致。
+- 改动用户可见行为、接口或数据结构时，同一轮升 `package.json` 的 `version` 并在 [CHANGELOG.md](./CHANGELOG.md) 顶部加一节；版本号只进不退，平时只动后两位。
 - 提交信息与 PR 正文用同一套规则：单行标题 `prefix: 中文描述`，正文逐条列出实际改动。
 - 缺陷与建议请开 [Issue](https://github.com/Hyposelenia-Moon/Meta-Plugin/issues)。
 - 参与讨论请围绕代码与数据本身，保持友善、就事论事。
@@ -91,6 +92,7 @@ pnpm check     # 仅类型检查
 | 测试命令、前置与跳过、CI 与 CodeQL | [docs/测试.md](./docs/测试.md) |
 | 待办与规划 | [docs/待办与规划.md](./docs/待办与规划.md) |
 | 许可、字体、版权声明、数据来源 | [docs/许可与来源.md](./docs/许可与来源.md) |
+| 版本号规则与逐版变更 | [CHANGELOG.md](./CHANGELOG.md) |
 
 `docs/private/` 是本机信息，**不入库**，新克隆上不存在。
 

@@ -1,6 +1,6 @@
 {
   "name": "meta-plugin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TRSS-Yunzai v3 插件：原神攻略 · 强度榜单 · 练度查询",
   "type": "module",
   "main": "index.js",
