@@ -1,14 +1,16 @@
 /**
  * 生成图鉴索引 data/_index.json（武器名 / 角色名 / 圣遗物套装名）
  *
- * 数据来源：
- *   - 图鉴后端 nanoka-atlas-backend
- *     · 武器名、角色名：<backend>/data/map.json
- *         games.gi.locales.zh.pages.weapon.records[].name
- *         games.gi.locales.zh.pages.character.records[].name
- *       （records 在真实数据里是「id → 记录」的对象，这里按值遍历，数组/对象两种形态都兼容）
- *     · 圣遗物套装名：<backend>/data/items/简体中文/原神/圣遗物/&#42;&#42;/*.json
- *         content.list.set 的每个值里取 name.zh
+ * 数据来源（按优先级自动探测，见 backendCandidates()）：
+ *   1. Hesperides 产物（Atlas-Plugin 现行采集引擎；旧后端 nanoka-atlas-backend 已归档、不再兼容）
+ *      · 武器名、角色名：<hesperides>/data/index.json
+ *          games.gi.sources.<源>.pages.{weapon,character}.entries[].name
+ *      · 圣遗物套装名：<hesperides>/data/records/gi/<源>/artifact/*.json
+ *          content.list.set 的每个值里取 name.zh
+ *   2. 仓库内索引快照（opts.snapshot，默认就是现有 data/_index.json 的 authoritative）——
+ *      图鉴数据没装、或 Atlas 还没执行「#图鉴初始化」时用它：离线也能重建索引，
+ *      但名字不会自动刷新，日志会明确写出「数据来源：snapshot」。
+ *   注：旧后端 map.json / data/items 的读取路径已于 2026-12-06 移除（Atlas 已归档该引擎）。
  *   - data/gi/*.json 自身（并入，避免文档里实际在用的名字被误判成「不在图鉴」）
  *     · 文件名（去掉 .json）→ characters：旅行者·火 / 奇偶·男性 这类文档专用名，也覆盖将来新增的角色
  *     · 数据里出现过的 ref 名（只收「单个实体名」，带 +、/、=、空格等组合/说明的不收）→ 对应清单
@@ -30,7 +32,7 @@
  *
  * 用法：
  *   node scripts/build-index.mjs [后端目录]
- *   默认后端目录：D:\文件\游戏\原神\Atlas-Plugin\tool\nanoka-atlas-backend\nanoka-atlas-backend
+ *   不传时按 backendCandidates() 依次探测 Hesperides；都没有就回落到索引快照。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -42,45 +44,48 @@ const dataDir = path.join(root, 'data')
 const giDir = path.join(dataDir, 'gi')
 const outFile = path.join(dataDir, '_index.json')
 
-const DEFAULT_BACKEND = 'D:\\文件\\游戏\\原神\\Atlas-Plugin\\tool\\nanoka-atlas-backend\\nanoka-atlas-backend'
+const ATLAS_PLUGIN_DEFAULT = 'D:\\Program Files\\Yunzai\\Yunzai\\plugins\\Atlas-Plugin'
+const HESPERIDES_SUB = path.join('tool', 'Hesperides', 'Hesperides')
 
 /**
- * 图鉴后端候选目录（按优先级）
+ * 后端候选目录（按优先级）
  *
- * 工作区与机器人区是两份克隆，图鉴插件通常装在机器人区：
+ * 工作区与机器人区是两份克隆，Atlas 插件通常装在机器人区。显式目录先按原样试，
+ * 再展开成 Hesperides 布局（`tool/Hesperides/Hesperides`）：
  *   META_ATLAS_BACKEND（直接指后端根）> META_ATLAS_DIR（插件根）
  *   > 工作区同级的 ../Atlas-Plugin > META_BOT_ROOT/plugins/Atlas-Plugin > 文档默认路径
  */
 function backendCandidates (explicit) {
-  const list = []
-  if (explicit) list.push(path.resolve(explicit))
-  if (process.env.META_ATLAS_BACKEND) list.push(path.resolve(process.env.META_ATLAS_BACKEND))
+  const roots = []
+  if (explicit) roots.push(path.resolve(explicit))
+  if (process.env.META_ATLAS_BACKEND) roots.push(path.resolve(process.env.META_ATLAS_BACKEND))
   const pluginRoots = [process.env.META_ATLAS_DIR, path.join(root, '..', 'Atlas-Plugin')]
   if (process.env.META_BOT_ROOT) pluginRoots.push(path.join(process.env.META_BOT_ROOT, 'plugins', 'Atlas-Plugin'))
-  pluginRoots.push('D:\\Program Files\\Yunzai\\Yunzai\\plugins\\Atlas-Plugin')
-  for (const dir of pluginRoots.filter(Boolean)) {
-    list.push(path.join(dir, 'tool', 'nanoka-atlas-backend', 'nanoka-atlas-backend'))
-  }
-  list.push(DEFAULT_BACKEND)
+  pluginRoots.push(ATLAS_PLUGIN_DEFAULT)
+  const list = []
+  for (const dir of roots) list.push(dir, path.join(dir, HESPERIDES_SUB))
+  for (const dir of pluginRoots.filter(Boolean)) list.push(path.join(dir, HESPERIDES_SUB))
   return [...new Set(list)]
 }
 
-/** 找到第一个含 `data/map.json` 的后端目录；都找不到返回 null */
+/** 后端类型：Hesperides 采集引擎（data/index.json）。旧 map.json 后端不再兼容，返回空串 */
+function backendKind (dir) {
+  try {
+    if (fs.existsSync(path.join(dir, 'data', 'index.json'))) return 'hesperides'
+  } catch {
+    /* 权限/路径异常当没装 */
+  }
+  return ''
+}
+
+/** 找到第一个可用后端 { kind, dir }；都找不到返回 null */
 function resolveBackend (explicit) {
   for (const dir of backendCandidates(explicit)) {
-    try {
-      if (fs.existsSync(mapFile(dir))) return dir
-    } catch {
-      /* 权限/路径异常都继续试下一个 */
-    }
+    const kind = backendKind(dir)
+    if (kind) return { kind, dir }
   }
   return null
 }
-
-/** 后端根目录 → data/map.json */
-const mapFile = (backend) => path.join(backend, 'data', 'map.json')
-/** 后端根目录 → data/items/简体中文/原神/圣遗物 */
-const artifactDir = (backend) => path.join(backend, 'data', 'items', '简体中文', '原神', '圣遗物')
 
 /** 读取 JSON（容忍 UTF-8 BOM） */
 function readJson (file) {
@@ -115,66 +120,137 @@ export function normalizeNames (values) {
   return [...set].sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'))
 }
 
-/** map.json → { weapons, characters } */
-function readMapNames (backend) {
-  const file = mapFile(backend)
-  if (!fs.existsSync(file)) {
-    throw new Error(`找不到图鉴总表：${file}\n（后端目录应为 nanoka-atlas-backend，可用第一个参数覆盖）`)
-  }
+/**
+ * Hesperides index.json → { weapons, characters }
+ *
+ * 形状：`games.<gameId>.sources.<源>.pages.<页目录>`，页对象里有 `key`（上游页名）、
+ * `ids` 与 `entries`（id → { name, rarity }）；按页名 weapon / character 收集。
+ */
+function readHesperidesNames (dir) {
+  const file = path.join(dir, 'data', 'index.json')
   let doc
   try {
     doc = readJson(file)
   } catch (err) {
     throw new Error(`解析失败：${file}\n${err.message}`)
   }
-  const pages = doc?.games?.gi?.locales?.zh?.pages
-  if (!pages || typeof pages !== 'object') {
-    throw new Error(`${file} 里没有 games.gi.locales.zh.pages，后端结构可能变了`)
+  const sources = doc?.games?.gi?.sources
+  if (!sources || typeof sources !== 'object') {
+    throw new Error(`${file} 里没有 games.gi.sources，Hesperides 产物结构可能变了`)
   }
-  const pick = (key) => recordValues(pages?.[key]?.records).map(r => r?.name)
-  return { weapons: normalizeNames(pick('weapon')), characters: normalizeNames(pick('character')) }
+  const weapons = []
+  const characters = []
+  for (const src of Object.values(sources)) {
+    const pages = src?.pages
+    if (!pages || typeof pages !== 'object') continue
+    for (const [pageDir, page] of Object.entries(pages)) {
+      const key = String(page?.key || pageDir)
+      const target = key === 'weapon' ? weapons : key === 'character' ? characters : null
+      if (!target) continue
+      const entries = page?.entries
+      if (!entries || typeof entries !== 'object') continue
+      for (const entry of Object.values(entries)) {
+        const name = String(entry?.name ?? '').trim()
+        if (name) target.push(name)
+      }
+    }
+  }
+  return { weapons: normalizeNames(weapons), characters: normalizeNames(characters) }
 }
 
-/** 图鉴后端记录里的角色条目（同名多形态只留第一条） */
-function readMapCharacters (backend) {
-  const file = mapFile(backend)
-  if (!fs.existsSync(file)) {
-    throw new Error(`找不到图鉴总表：${file}`)
+/** Hesperides 记录文件 → 圣遗物套装名（结构同旧后端：content.list.set[].name.zh） */
+function readHesperidesArtifacts (dir) {
+  const base = path.join(dir, 'data', 'records', 'gi')
+  let sources = []
+  try {
+    sources = fs.readdirSync(base, { withFileTypes: true }).filter(e => e.isDirectory())
+  } catch {
+    return { names: [], files: 0, badFiles: [] }
   }
-  const pages = readJson(file)?.games?.gi?.locales?.zh?.pages
-  if (!pages || typeof pages !== 'object') {
-    throw new Error(`${file} 里没有 games.gi.locales.zh.pages，后端结构可能变了`)
+  const files = []
+  for (const src of sources) {
+    const artDir = path.join(base, src.name, 'artifact')
+    if (fs.existsSync(artDir)) files.push(...walkJson(artDir))
   }
-  const byName = new Map()
-  for (const r of recordValues(pages?.character?.records)) {
-    const name = String(r?.name ?? '').trim()
-    if (!name || byName.has(name)) continue
-    byName.set(name, {
-      name,
-      rarity: String(r?.rarity ?? '').trim(),
-      id: String(r?.id ?? '').trim(),
-      path: String(r?.path ?? '').trim()
-    })
+  return namesFromArtifactFiles(files)
+}
+
+/** 索引快照（data/_index.json）→ 权威三清单；没有可用快照返回 null */
+function readSnapshot (file) {
+  if (!file || !fs.existsSync(file)) return null
+  let doc
+  try {
+    doc = readJson(file)
+  } catch {
+    return null
   }
-  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
+  const auth = doc?.authoritative && typeof doc.authoritative === 'object' ? doc.authoritative : doc
+  const list = (key) => normalizeNames(Array.isArray(auth?.[key]) ? auth[key] : [])
+  const weapons = list('weapons')
+  const characters = list('characters')
+  const artifacts = list('artifacts')
+  if (!weapons.length && !characters.length && !artifacts.length) return null
+  return { weapons, characters, artifacts }
 }
 
 /**
  * 图鉴（nanoka.cc 抓下来的 map.json）里的角色清单 —— 供编辑器「从图鉴添加新角色」用。
  *
- * 比 `readMapNames()` 多带**星级**（添加对话框里给用户看的参考信息）。
- * @param {string} [backend] 图鉴后端目录（默认 DEFAULT_BACKEND）
+ * 比名称清单多带**星级**（添加对话框里给用户看的参考信息）；图鉴没装时回落到本仓库的角色表。
+ * @param {string} [backend] 图鉴后端目录
  * @returns {Array<{name: string, rarity: string, id: string, path: string}>}
  */
-export function readAtlasCharacters (backend = DEFAULT_BACKEND) {
-  const dir = resolveBackend(backend) ?? path.resolve(backend)
-  if (!fs.existsSync(dir)) throw new Error(`找不到图鉴后端目录：${dir}`)
-  return readMapCharacters(dir)
+export function readAtlasCharacters (backend) {
+  const resolved = resolveBackend(backend)
+  if (resolved?.kind === 'hesperides') return readHesperidesCharacters(resolved.dir)
+  return readIndexCharacters()
 }
 
-/** 图鉴后端目录（编辑器等复用；自动探测，找不到才回落参数） */
+/** Hesperides 索引里的角色条目（name/rarity/id，同名只留第一条） */
+function readHesperidesCharacters (dir) {
+  const file = path.join(dir, 'data', 'index.json')
+  const sources = readJson(file)?.games?.gi?.sources
+  const byName = new Map()
+  for (const src of Object.values(sources || {})) {
+    const pages = src?.pages
+    if (!pages || typeof pages !== 'object') continue
+    for (const [pageDir, page] of Object.entries(pages)) {
+      if (String(page?.key || pageDir) !== 'character') continue
+      const entries = page?.entries
+      if (!entries || typeof entries !== 'object') continue
+      for (const [id, entry] of Object.entries(entries)) {
+        const name = String(entry?.name ?? '').trim()
+        if (!name || byName.has(name)) continue
+        byName.set(name, { name, rarity: String(entry?.rarity ?? '').trim(), id, path: '' })
+      }
+    }
+  }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
+}
+
+/** 没有图鉴数据时的角色清单兜底：本仓库的 resources/data/characters.json */
+function readIndexCharacters () {
+  const file = path.join(root, 'resources', 'data', 'characters.json')
+  let list = []
+  try {
+    list = readJson(file)
+  } catch {
+    return []
+  }
+  return (Array.isArray(list) ? list : [])
+    .map((c) => {
+      const name = String(c?.name ?? '').trim()
+      if (!name) return null
+      const rarity = Number(c?.rarity)
+      return { name, rarity: Number.isFinite(rarity) ? `${rarity}星` : '', id: String(c?.character_id ?? ''), path: '' }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'))
+}
+
+/** 图鉴后端目录（编辑器等复用；自动探测，找不到返回空串） */
 export function atlasBackendDir (backend) {
-  return resolveBackend(backend) ?? path.resolve(backend ?? DEFAULT_BACKEND)
+  return resolveBackend(backend)?.dir || ''
 }
 
 /** 递归收集某目录下所有 .json（同步、深度优先） */
@@ -193,17 +269,8 @@ function walkJson (dir, out = []) {
   return out
 }
 
-/**
- * 圣遗物目录 → 套装名数组
- * 每个文件的 content.list.set 是「部位 id → { name: {zh,...} }」 (也兼容数组)
- * @returns {{ names: string[], files: number, badFiles: string[] }}
- */
-function readArtifactNames (backend) {
-  const dir = artifactDir(backend)
-  const files = walkJson(dir)
-  if (!files.length) {
-    throw new Error(`找不到圣遗物数据目录或目录为空：${dir}`)
-  }
+/** 圣遗物记录文件 → 套装名（content.list.set[].name.zh） */
+function namesFromArtifactFiles (files) {
   const names = []
   const badFiles = []
   for (const file of files) {
@@ -330,14 +397,24 @@ function readRefNamesFromData () {
  *            artifactFiles: number, badFiles: string[], added: object, fromFiles: number, wrote: boolean}}
  */
 export function buildIndex (opts = {}) {
-  const backend = resolveBackend(opts.backend)
+  const resolved = resolveBackend(opts.backend)
   const out = opts.outFile === undefined ? outFile : opts.outFile
-  if (!backend) {
-    throw new Error(`找不到图鉴后端（缺 data/map.json）。试过：${backendCandidates(opts.backend).join('；')}`)
+  let source
+  let map
+  let art
+  if (resolved?.kind === 'hesperides') {
+    source = 'hesperides'
+    map = readHesperidesNames(resolved.dir)
+    art = readHesperidesArtifacts(resolved.dir)
+  } else {
+    const snapshot = readSnapshot(opts.snapshot ?? out)
+    if (!snapshot) {
+      throw new Error(`找不到图鉴后端（Hesperides 的 data/index.json），也没有可用的索引快照。试过：${backendCandidates(opts.backend).join('；')}\n提示：在 Atlas-Plugin 执行「#图鉴初始化」生成 Hesperides 产物（<Atlas>/tool/Hesperides/Hesperides/data），或把后端目录作为第一个参数传入。`)
+    }
+    source = 'snapshot'
+    map = { weapons: snapshot.weapons, characters: snapshot.characters }
+    art = { names: snapshot.artifacts, files: 0, badFiles: [] }
   }
-
-  const map = readMapNames(backend)
-  const art = readArtifactNames(backend)
   const fromFiles = readCharacterFiles()
 
   // ① 权威清单：武器/圣遗物**只来自图鉴后端**；角色除 map.json 外还必须含 data/gi 的文件名
@@ -399,7 +476,8 @@ export function buildIndex (opts = {}) {
   return {
     index,
     outFile: out,
-    backend,
+    backend: resolved?.dir || '',
+    source,
     weapons: weapons.length,
     characters: characters.length,
     artifacts: artifacts.length,
@@ -423,28 +501,29 @@ export function buildIndex (opts = {}) {
 }
 
 function main () {
-  const backend = resolveBackend(process.argv[2])
-  if (!backend) {
-    console.error('找不到图鉴后端（需要后端目录下的 data/map.json）。试过：')
-    for (const dir of backendCandidates(process.argv[2])) console.error(`  ${dir}`)
-    console.error('用法：node scripts/build-index.mjs [后端目录]')
-    process.exit(1)
+  const resolved = resolveBackend(process.argv[2])
+  if (!resolved) {
+    console.warn('未找到图鉴后端（Hesperides 的 data/index.json），改用仓库内索引快照。试过：')
+    for (const dir of backendCandidates(process.argv[2])) console.warn(`  ${dir}`)
+    console.warn('提示：在 Atlas-Plugin 执行「#图鉴初始化」生成 Hesperides 产物后重跑，可刷新武器 / 角色 / 套装名。')
+  } else {
+    console.log(`图鉴后端（${resolved.kind}）：${resolved.dir}`)
   }
-  console.log(`图鉴后端：${backend}`)
 
   let info
   try {
-    info = buildIndex({ backend })
+    info = buildIndex({ backend: resolved?.dir })
   } catch (err) {
     console.error(String(err?.message ?? err))
     process.exit(1)
   }
 
-  if (!info.weapons) console.warn('警告：武器清单为空（map.json 里没读到 games.gi.locales.zh.pages.weapon.records[].name）')
-  if (!info.characters) console.warn('警告：角色清单为空（map.json 里没读到 games.gi.locales.zh.pages.character.records[].name）')
+  if (!info.weapons) console.warn('警告：武器清单为空（Hesperides 的 data/index.json 里没读到 games.gi.sources.*.pages.weapon.entries[].name）')
+  if (!info.characters) console.warn('警告：角色清单为空（Hesperides 的 data/index.json 里没读到 games.gi.sources.*.pages.character.entries[].name）')
   if (!info.artifacts) console.warn('警告：圣遗物套装清单为空（content.list.set[].name.zh 一个都没读到）')
   if (info.badFiles.length) console.warn(`警告：${info.badFiles.length} 个圣遗物文件无法解析，已跳过（例：${info.badFiles[0]}）`)
 
+  console.log(`数据来源：${info.source}${info.backend ? ` · ${info.backend}` : ' · 仓库内索引快照'}`)
   console.log(`武器 ${info.weapons} 条 / 角色 ${info.characters} 条 / 圣遗物套装 ${info.artifacts} 条（来自 ${info.artifactFiles} 个文件）`)
   console.log(`其中来自 data/gi 的补充：武器 +${info.added.weapons} / 角色 +${info.added.characters}（含 ${info.fromFiles} 个文件名）/ 圣遗物 +${info.added.artifacts}`)
 

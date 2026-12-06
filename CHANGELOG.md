@@ -6,6 +6,15 @@
 
 约定：**中等及以上的代码改动**（新增或改变用户可见行为、接口、数据结构、套件数）必须在同一轮升 `package.json` 的 `version`，并在本文件顶部加一节；只改注释、错别字或纯文档时不动版本号。
 
+## 0.2.1
+
+- 修复「索引重建失败：找不到图鉴后端（缺 data/map.json）」：Atlas 已把采集引擎从 `nanoka-atlas-backend` 换成 Hesperides（旧后端归档后 `data/map.json` 不再存在）。`scripts/build-index.mjs` 现在按两档来源自动探测：
+  - Hesperides 产物：`data/index.json` 取武器 / 角色名，`data/records/gi/<源>/artifact/*.json` 取圣遗物套装名；
+  - 索引快照：Hesperides 不在时沿用现有 `data/_index.json` 的 `authoritative`，离线也能重建（日志写明「数据来源：snapshot」，并提示去 Atlas 执行「#图鉴初始化」刷新）。
+  - 旧后端 `nanoka-atlas-backend`（`data/map.json` + `data/items`）的读取路径已移除，不再兼容。
+- 编辑器「从图鉴添加新角色」在没有图鉴数据时改用 `resources/data/characters.json` 兜底，不再整体报错。
+- 新增套件 `test/build-index-source.test.mjs`（Hesperides / 旧后端目录被拒 / 快照兜底 / 全缺时报错）；测试 66 套。
+
 ## 0.2.0
 
 - DPS 榜单页每行金数下新增一行 `角N/武N`（平铺榜、金档榜、文本回退同源）：五星武器精炼按「总金数 − 角色金数」反推，精 1…精 5 记 1…5 金；拆不准一律写 `?`（有成员查不到角色、差值越界；`48 金` 是上限而非标记，仍照常拆）；低金队伍遇到「站点还没计金的新角色」时按角色 id 从新到旧剔除该成员再算（`角N/武N` 统一用 `/` 分隔）。练度页「参考 DPS」的起点金档改成同一口径（角色 1 金 + 命座数 + 五星武器精炼等级，四星与旅行者 0 金）。

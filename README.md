@@ -62,7 +62,7 @@ pnpm install --filter=meta-plugin
 
 ```bash
 pnpm build     # src/ → lib/（lib 随源码一同入库）
-pnpm test      # 65 套；任意 cwd 可跑，不发真实网络，缺前置自动跳过
+pnpm test      # 66 套；任意 cwd 可跑，不发真实网络，缺前置自动跳过
 pnpm check     # 仅类型检查
 ```
 

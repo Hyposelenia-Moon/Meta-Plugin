@@ -11,6 +11,12 @@
       "name": "默认",
       "role": "dps",
       "match": {},
+      "weights": {
+        "artifact": 45,
+        "panel": 0,
+        "weapon": 25,
+        "talent": 25
+      },
       "meta": {
         "建议等级": "90级",
         "定位": "星烁反应辅C",
@@ -187,20 +193,20 @@
             "label": "星超导",
             "members": [
               {
-                "name": "桑多涅",
-                "ref": "character:桑多涅"
-              },
-              {
-                "name": "八重神子",
-                "ref": "character:八重神子"
+                "name": "米提亚 / 桑多涅",
+                "ref": "character:米提亚"
               },
               {
                 "name": "奥黛塔",
                 "ref": "character:奥黛塔"
               },
               {
-                "name": "爱可菲 / 尼可",
-                "ref": "character:爱可菲"
+                "name": "达妮卡",
+                "ref": "character:达妮卡"
+              },
+              {
+                "name": "安娜丝塔夏",
+                "ref": "character:安娜丝塔夏"
               }
             ],
             "text": ""
@@ -213,22 +219,23 @@
                 "ref": "character:薇斯纳"
               },
               {
-                "name": "沃雅妮莎",
-                "ref": "character:沃雅妮莎"
-              },
-              {
                 "name": "奥黛塔",
                 "ref": "character:奥黛塔"
               },
               {
-                "name": "珐露珊 / 旅行者·冰",
-                "ref": "character:珐露珊"
+                "name": "沃雅妮莎",
+                "ref": "character:沃雅妮莎"
+              },
+              {
+                "name": "安娜丝塔夏",
+                "ref": "character:安娜丝塔夏"
               }
             ],
             "text": ""
           }
         ]
-      }
+      },
+      "topConstellations": []
     }
   ]
 }
