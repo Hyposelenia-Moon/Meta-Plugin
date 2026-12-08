@@ -3,8 +3,9 @@
  *
  * 分三段：
  *   1. **降级**：Atlas 目录不存在时 `entityOf()` / `icon()` 都必须返回 null 且不抛错；
- *   2. **真实图鉴**（需要 Atlas-Plugin 在场）：读 `角色/五星/阿贝多.json` 得到
- *      星级 5 / 元素 geo / 武器 sword，图标走本地 `gallery/gi/*.webp`；
+ *   2. **真实图鉴**（需要 Atlas-Plugin 在场）：读 Hesperides 的
+ *      `data/records/gi/nanoka/character/<id>.json` 得到星级 5 / 元素 geo / 武器 sword，
+ *      图标走同目录树下的 `data/images/gi/*.webp`；
  *   3. **攻略页接线**：`withIcons()` 对 Atlas 来源的图标必须打 `iconAbsolute`，
  *      模板据此不再拼 `{{_miao_path}}`。
  *
@@ -33,7 +34,8 @@ const candidates = [
 ].filter(Boolean)
 const realRoot = candidates.find(dir => {
   try {
-    return fs.existsSync(path.join(dir, 'tool', 'nanoka-atlas-backend', 'nanoka-atlas-backend', 'data'))
+    // Atlas 现状：采集引擎换成 Hesperides，索引在 `tool/Hesperides/Hesperides/data/index.json`
+    return fs.existsSync(path.join(dir, 'tool', 'Hesperides', 'Hesperides', 'data', 'index.json'))
   } catch {
     return false
   }
@@ -79,9 +81,9 @@ if (!realRoot) {
 
   ok('未知角色返回 null', atlas.entityOf('character', '并不存在的角色名') === null)
 
-  // 新角色：gallery 里只有 `_Card` / `UI_Gacha_AvatarImg_*` 时也要能取到图
+  // 新角色（2026 之后实装）：本地图鉴只有主图或 `_Card`，两种都要能取到
   const newbie = atlas.icon('character', '安娜丝塔夏')
-  ok('新角色头像回退到 _Card', !!newbie && fs.existsSync(new URL(newbie.rel)))
+  ok('新角色头像可解析（主图或 _Card 回退）', !!newbie && fs.existsSync(new URL(newbie.rel)))
 
   // 圣遗物套装：记录按套装 id 命名，套装名只在 affix 里 → 需要索引
   const relic = atlas.entityOf('artifact', '肇史之遗')

@@ -13,9 +13,11 @@ import { pathToFileURL, fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '..')
-const BACKEND = process.env.DSH_ATLAS_BACKEND ??
-  'D:\\文件\\游戏\\原神\\Atlas-Plugin\\tool\\nanoka-atlas-backend\\nanoka-atlas-backend'
-const artDir = path.join(BACKEND, 'data', 'items', '简体中文', '原神', '圣遗物')
+/** Atlas 现行采集引擎 Hesperides 的插件根（旧后端 nanoka-atlas-backend 已归档，不再兼容） */
+const BACKEND = process.env.DSH_ATLAS_BACKEND ?? path.join(
+  process.env.META_ATLAS_DIR ?? 'D:\\Program Files\\Yunzai\\Yunzai\\plugins\\Atlas-Plugin',
+  'tool', 'Hesperides', 'Hesperides')
+const artDir = path.join(BACKEND, 'data', 'records', 'gi', 'nanoka', 'artifact')
 
 const walk = (dir, out = []) => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -31,7 +33,7 @@ const twoPieceDesc = new Map()
 for (const file of walk(artDir)) {
   let doc
   try { doc = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { continue }
-  const sets = doc?.content?.list?.set
+  const sets = doc?.set ?? doc?.content?.list?.set
   if (!sets || typeof sets !== 'object') continue
   for (const [id, v] of Object.entries(sets)) {
     const zh = v?.name?.zh

@@ -6,6 +6,12 @@
 
 约定：**中等及以上的代码改动**（新增或改变用户可见行为、接口、数据结构、套件数）必须在同一轮升 `package.json` 的 `version`，并在本文件顶部加一节；只改注释、错别字或纯文档时不动版本号。
 
+## 0.2.2
+
+- Atlas 运行时资产退役旧后端：`src/model/AtlasRes.ts` 改读 Hesperides 产物（`tool/Hesperides/Hesperides/data` 的 `index.json` 索引、`records/gi/<源>/{character,weapon,artifact}/` 记录、`images/gi/` 图片），不再触碰 `nanoka-atlas-backend` 的 `data/items` 与 `gallery/gi`；图标按主图 → `_Card` → 立绘回退，圣遗物套装按 `set[].name.zh` 建索引。攻略页的图标 / 实体兜底恢复可用。
+- `scripts/audit-2pc-table.mjs` 改从 Hesperides 的圣遗物记录读 2 件套描述（`set[].desc.zh`）。
+- `test/atlas-entity.test.mjs` 的真实图鉴探测改判 `tool/Hesperides/Hesperides/data/index.json`。
+
 ## 0.2.1
 
 - 修复「索引重建失败：找不到图鉴后端（缺 data/map.json）」：Atlas 已把采集引擎从 `nanoka-atlas-backend` 换成 Hesperides（旧后端归档后 `data/map.json` 不再存在）。`scripts/build-index.mjs` 现在按两档来源自动探测：

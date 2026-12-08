@@ -4,7 +4,13 @@
  * 别名走正式公共门面 `modules/aliasApi.js`，动态 import + 探测；
  * 不 import 内部实现，不写 Atlas 数据；导入或调用异常只返回空候选。
  * 双向候选由调用方按本仓库标准角色集合裁决，不能直接采用 primary。
- * 图标 / 实体信息仍预留窄接口，等待对应稳定导出。
+ *
+ * 图标 / 实体信息读 Atlas 现行采集引擎 **Hesperides** 的产物
+ * （`<Atlas>/tool/Hesperides/Hesperides/data`，由 Atlas 执行「#图鉴初始化」生成）：
+ *   · 名称索引：`data/index.json` 的 `games.gi.sources.<源>.pages.{character,weapon}.entries`
+ *   · 记录详情：`data/records/gi/<源>/{character,weapon,artifact}/<id>.json`
+ *   · 图片：`data/images/gi/<iconKey>.webp`（部分角色还有 `_Card` / `UI_Gacha_AvatarImg_*`）
+ * 旧后端 nanoka-atlas-backend（`data/items` + `gallery/gi`）已不再兼容。
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -29,7 +35,7 @@ export interface AtlasStatus {
   note: string
 }
 
-/** 图鉴实体（角色 / 武器）：图标走本地 gallery，实体信息用于补 miao 缺口 */
+/** 图鉴实体（角色 / 武器 / 圣遗物套装）：实体信息用于补 miao 缺口 */
 export interface AtlasEntity {
   kind: string
   name: string
@@ -43,14 +49,16 @@ export interface AtlasEntity {
   weaponType?: string
   /** 图鉴里的图标 key（如 `UI_AvatarIcon_Albedo`） */
   iconKey?: string
-  /** 本地图片绝对路径（`gallery/gi/<key>.webp`） */
+  /** 本地图片绝对路径（`data/images/gi/<key>.webp`） */
   iconFile?: string
 }
 
-/** 图鉴元素名 → 本仓库元素键 */
+/** 图鉴元素名 → 本仓库元素键（Hesperides 记录里是 `Pyro` 这类首字母大写） */
 const ELEMENT_BY_ATLAS: Record<string, string> = {
   Pyro: 'pyro', Hydro: 'hydro', Electro: 'electro', Cryo: 'cryo',
-  Anemo: 'anemo', Geo: 'geo', Dendro: 'dendro'
+  Anemo: 'anemo', Geo: 'geo', Dendro: 'dendro',
+  pyro: 'pyro', hydro: 'hydro', electro: 'electro', cryo: 'cryo',
+  anemo: 'anemo', geo: 'geo', dendro: 'dendro'
 }
 
 /** 图鉴武器类型 → 本仓库武器类型键 */
@@ -62,14 +70,39 @@ const WEAPON_BY_ATLAS: Record<string, string> = {
   WEAPON_CATALYST: 'catalyst'
 }
 
+/** Hesperides 记录页 → 目录名（与 `data/records/gi/<源>/<页>/` 同名） */
+const RECORD_PAGE: Record<string, string> = {
+  character: 'character',
+  weapon: 'weapon',
+  artifact: 'artifact'
+}
+
+/** 一条索引条目（`data/index.json` 的 entries 值） */
+interface IndexEntry {
+  id: string
+  /** `data/` 下的相对路径，如 `images/gi/UI_AvatarIcon_Albedo.webp` */
+  iconRel: string
+  /** 索引里的星级（武器有数字；角色常为空串，需读记录） */
+  rarity: string
+}
+
 export class AtlasRes {
   readonly root: string
 
   /** 实体查询缓存（同一进程内只读一次 JSON） */
   private readonly entityCache = new Map<string, AtlasEntity | null>()
 
-  /** 圣遗物套装索引缓存（套装名 → 记录文件），首次查圣遗物时扫描目录 */
+  /** `data/index.json` 缓存（一次解析，供角色/武器两个页共用） */
+  private indexDoc: Record<string, unknown> | null = null
+
+  /** 页 → 名字到索引条目的映射 */
+  private readonly entryCache = new Map<string, Map<string, IndexEntry>>()
+
+  /** 圣遗物套装索引缓存（套装名 → 记录文件与图标 key） */
   private artifactCache: Map<string, { file: string, iconKey: string }> | null = null
+
+  /** Hesperides 用哪个源（`data/records/gi/<源>/`）；默认 nanoka */
+  private sourceDir: string | null = null
 
   constructor (root: string = defaultAtlasRoot()) {
     this.root = root
@@ -117,12 +150,13 @@ export class AtlasRes {
   /**
    * 解析图标（`kind` + 名字 → **绝对文件 URL**）
    *
-   * 数据来源是 Atlas 后端（`tool/nanoka-atlas-backend`）导出的图鉴记录与
-   * `gallery/gi/<iconKey>.webp` 本地图片。返回的是整串 `file:///` 地址：
-   * 与本插件 resources 不在同一目录树，模板不能拿 `{{_miao_path}}` 拼，
-   * 调用方（`subViews.ts`）会按 `iconSource === 'atlas'` 原样输出。
+   * 数据来源是 Hesperides 产物：`data/index.json` 的条目给出图片路径，
+   * 缺失时按记录里的 `icon` key 到 `data/images/gi/` 找（含 `_Card` 回退）。
+   * 返回的是整串 `file:///` 地址：与本插件 resources 不在同一目录树，
+   * 模板不能拿 `{{_miao_path}}` 拼，调用方（`subViews.ts`）会按
+   * `iconSource === 'atlas'` 原样输出。
    *
-   * 任何缺失（没装 Atlas、没有这张图、JSON 坏）都返回 `null`，绝不抛错。
+   * 任何缺失（没装 Atlas、没初始化图鉴、没有这张图、JSON 坏）都返回 `null`，绝不抛错。
    */
   icon (kind: string, name: string): { rel: string, source: 'atlas' } | null {
     const entity = this.entityOf(kind, name)
@@ -139,8 +173,8 @@ export class AtlasRes {
   /**
    * 实体信息（星级 / 元素 / 武器类型 / 图标文件）
    *
-   * 目前只接**角色**与**武器**：这两类在 miao 缺数据时最影响攻略页（新角色的
-   * 元素底色、头像、武器图标）。圣遗物套装仍由 miao 提供，Atlas 侧暂不索引。
+   * 角色与武器走 `data/index.json` 的条目定位记录，再按需读记录补
+   * 元素 / 武器类型 / 星级；圣遗物套装按记录里的 `set[].name.zh` 建索引。
    */
   entityOf (kind: string, name: string): AtlasEntity | null {
     const key = `${kind}:${name}`
@@ -152,29 +186,35 @@ export class AtlasRes {
 
   private readEntity (kind: string, name: string): AtlasEntity | null {
     try {
-      const file = this.findRecord(kind, name)
+      if (kind === 'artifact') return this.readArtifact(name)
+      const entry = this.entriesOf(kind).get(name)
+      if (!entry) return null
+      const file = this.recordFile(kind, entry.id)
       if (!file) return null
-      const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-        content?: { list?: Record<string, unknown>, detail?: Record<string, unknown> }
+      const raw = readJson(file) ?? {}
+      const iconKey = String(raw.icon ?? '').trim()
+      const iconFile = this.iconFileOf(iconKey) ?? this.iconFileOfRel(entry.iconRel)
+      const star = this.starOf(raw.rank ?? raw.rarity ?? entry.rarity)
+      const base: AtlasEntity = {
+        kind,
+        name,
+        file,
+        iconKey: iconKey || undefined,
+        iconFile: iconFile ?? undefined
       }
-      const list = raw.content?.list ?? {}
-      const detail = raw.content?.detail ?? {}
-      const iconKey = String(list.icon ?? detail.icon ?? '').trim()
-      const iconFile = iconKey ? this.iconFileOf(iconKey) : null
-      const base: AtlasEntity = { kind, name, file, iconKey: iconKey || undefined, iconFile: iconFile ?? undefined }
       if (kind === 'character') {
         return {
           ...base,
-          star: this.starOf(list.rank ?? detail.rarity),
-          element: ELEMENT_BY_ATLAS[String(list.element ?? '').trim()],
-          weaponType: WEAPON_BY_ATLAS[String(list.weapon ?? '').trim()]
+          star,
+          element: ELEMENT_BY_ATLAS[String(raw.element ?? '').trim()],
+          weaponType: WEAPON_BY_ATLAS[String(raw.weapon ?? '').trim()]
         }
       }
       if (kind === 'weapon') {
         return {
           ...base,
-          star: this.starOf(detail.rarity),
-          weaponType: WEAPON_BY_ATLAS[String(detail.weapon_type ?? '').trim()]
+          star,
+          weaponType: WEAPON_BY_ATLAS[String(raw.type ?? raw.detail?.weapon_type ?? '').trim()]
         }
       }
       return base
@@ -183,75 +223,132 @@ export class AtlasRes {
     }
   }
 
-  /** 记录文件定位（图鉴导出的目录结构：角色/武器按星级分目录，圣遗物按套装 id 命名） */
-  private findRecord (kind: string, name: string): string | null {
-    if (kind === 'artifact') return this.artifactIndex().get(name)?.file ?? null
-    const root = this.itemsRoot()
-    const dirs = kind === 'character'
-      ? ['角色/五星', '角色/四星']
-      : (kind === 'weapon' ? ['武器/五星', '武器/四星', '武器/三星', '武器/二星', '武器/一星'] : [])
-    for (const dir of dirs) {
-      const file = path.join(root, dir.replace(/\//g, path.sep), `${name}.json`)
-      if (fs.existsSync(file)) return file
+  /** 圣遗物套装：按 `set[].name.zh` 建一次名字索引 */
+  private readArtifact (name: string): AtlasEntity | null {
+    const hit = this.artifactIndex().get(name)
+    if (!hit) return null
+    return {
+      kind: 'artifact',
+      name,
+      file: hit.file,
+      iconKey: hit.iconKey || undefined,
+      iconFile: this.iconFileOf(hit.iconKey) ?? undefined
     }
-    return null
+  }
+
+  /** `<Hesperides>/data`（`META_ATLAS_BACKEND` 可指到 Hesperides 根） */
+  private dataRoot (): string {
+    const backend = process.env.META_ATLAS_BACKEND
+      ? path.resolve(process.env.META_ATLAS_BACKEND)
+      : path.join(this.root, 'tool', 'Hesperides', 'Hesperides')
+    return path.join(backend, 'data')
+  }
+
+  /** `data/index.json`（一次解析） */
+  private indexDocument (): Record<string, unknown> | null {
+    if (this.indexDoc) return this.indexDoc
+    const file = path.join(this.dataRoot(), 'index.json')
+    if (!fs.existsSync(file)) return null
+    try {
+      const doc = readJson(file) as Record<string, unknown>
+      this.indexDoc = doc ?? null
+      return this.indexDoc
+    } catch {
+      return null
+    }
+  }
+
+  /** `games.gi.sources` */
+  private sources (): Record<string, { pages?: Record<string, { entries?: Record<string, unknown> }> }> {
+    const doc = this.indexDocument() as { games?: Record<string, { sources?: Record<string, unknown> }> } | null
+    const sources = doc?.games?.gi?.sources
+    return sources && typeof sources === 'object' ? sources as never : {}
+  }
+
+  /** 记录源目录名：优先 `nanoka`，否则第一个含该页的源 */
+  private sourceOf (page: string): string {
+    const sources = this.sources()
+    const ok = (name: string) => !!sources[name]?.pages?.[page]
+    if (ok('nanoka')) return 'nanoka'
+    const first = Object.keys(sources).find(ok)
+    return first ?? this.sourceDir ?? 'nanoka'
+  }
+
+  /** 页 → 名字到索引条目 */
+  private entriesOf (kind: string): Map<string, IndexEntry> {
+    const cached = this.entryCache.get(kind)
+    if (cached) return cached
+    const map = new Map<string, IndexEntry>()
+    const page = RECORD_PAGE[kind]
+    if (page) {
+      for (const src of Object.values(this.sources())) {
+        const entries = src?.pages?.[page]?.entries
+        if (!entries || typeof entries !== 'object') continue
+        for (const [id, raw] of Object.entries(entries as Record<string, unknown>)) {
+          const row = raw as { name?: unknown, rarity?: unknown, icon?: unknown } | null
+          const name = String(row?.name ?? '').trim()
+          if (!name || map.has(name)) continue
+          map.set(name, {
+            id: String(id),
+            iconRel: String(row?.icon ?? '').trim(),
+            rarity: String(row?.rarity ?? '').trim()
+          })
+        }
+      }
+    }
+    this.entryCache.set(kind, map)
+    return map
+  }
+
+  /** 记录文件：`data/records/gi/<源>/<页>/<id>.json` */
+  private recordFile (kind: string, id: string): string | null {
+    const page = RECORD_PAGE[kind]
+    if (!page || !/^[A-Za-z0-9_-]+$/.test(id)) return null
+    const file = path.join(this.dataRoot(), 'records', 'gi', this.sourceOf(page), page, `${id}.json`)
+    return fs.existsSync(file) ? file : null
   }
 
   /**
    * 圣遗物套装索引：套装名 → 记录文件与图标 key
    *
-   * 图鉴的圣遗物记录按套装 id 命名（如 `15049.json`），套装名只出现在
-   * `detail.affix[].name` 里，所以先扫一遍目录建索引（67 个文件，只建一次）。
+   * Hesperides 的记录按套装 id 命名（如 `15049.json`），套装名在
+   * `set[].name.zh`（`detail.affix[].name` 亦可）；67 个文件，只扫一次。
    */
   private artifactIndex (): Map<string, { file: string, iconKey: string }> {
     if (this.artifactCache) return this.artifactCache
     const index = new Map<string, { file: string, iconKey: string }>()
+    const dir = path.join(this.dataRoot(), 'records', 'gi', this.sourceOf('artifact'), 'artifact')
     try {
-      const root = path.join(this.itemsRoot(), '圣遗物')
-      for (const dir of fs.readdirSync(root)) {
-        const dirPath = path.join(root, dir)
-        if (!fs.statSync(dirPath).isDirectory()) continue
-        for (const file of fs.readdirSync(dirPath)) {
-          if (!file.endsWith('.json')) continue
-          const full = path.join(dirPath, file)
-          try {
-            const raw = JSON.parse(fs.readFileSync(full, 'utf8')) as {
-              content?: { detail?: { icon?: string, affix?: Array<{ name?: string }> } }
-            }
-            const detail = raw.content?.detail ?? {}
-            const iconKey = String(detail.icon ?? '').trim()
-            for (const affix of detail.affix ?? []) {
-              const setName = String(affix?.name ?? '').trim()
-              if (setName && !index.has(setName)) index.set(setName, { file: full, iconKey })
-            }
-          } catch { /* 单条坏记录不影响索引 */ }
+      for (const file of fs.readdirSync(dir)) {
+        if (!file.endsWith('.json')) continue
+        const full = path.join(dir, file)
+        const raw = readJson(full) as {
+          icon?: string
+          set?: Record<string, { name?: { zh?: string } }>
+          detail?: { affix?: Array<{ name?: string }>, icon?: string }
+        } | null
+        if (!raw) continue
+        const iconKey = String(raw.icon ?? raw.detail?.icon ?? '').trim()
+        const names: string[] = []
+        for (const value of Object.values(raw.set ?? {})) {
+          const zh = String(value?.name?.zh ?? '').trim()
+          if (zh) names.push(zh)
         }
+        for (const affix of raw.detail?.affix ?? []) {
+          const zh = String(affix?.name ?? '').trim()
+          if (zh) names.push(zh)
+        }
+        for (const name of names) if (!index.has(name)) index.set(name, { file: full, iconKey })
       }
-    } catch { /* 没装 Atlas 或没有圣遗物目录 */ }
+    } catch { /* 没装 Atlas 或没有圣遗物记录 */ }
     this.artifactCache = index
     return index
   }
 
-  /** 图鉴数据根：`<Atlas 插件>/tool/nanoka-atlas-backend/nanoka-atlas-backend/data/items/简体中文/原神` */
-  private itemsRoot (): string {
-    return path.join(this.backendRoot(), 'data', 'items', '简体中文', '原神')
-  }
-
-  private backendRoot (): string {
-    return process.env.META_ATLAS_BACKEND
-      ? path.resolve(process.env.META_ATLAS_BACKEND)
-      : path.join(this.root, 'tool', 'nanoka-atlas-backend', 'nanoka-atlas-backend')
-  }
-
-  /**
-   * 图标 key → 本地图片（`gallery/gi/<key>.webp`）
-   *
-   * 新角色的 `UI_AvatarIcon_<X>.webp` 往往还没导出，但 `_Card` 与
-   * `UI_Gacha_AvatarImg_<X>` 已有，依次回退，避免头像空着。
-   */
+  /** 图标 key → `data/images/gi/<key>.webp`（含 `_Card` 与立绘回退） */
   private iconFileOf (iconKey: string): string | null {
-    if (!/^[A-Za-z0-9_]+$/.test(iconKey)) return null
-    const dir = path.join(this.backendRoot(), 'gallery', 'gi')
+    if (!iconKey || !/^[A-Za-z0-9_]+$/.test(iconKey)) return null
+    const dir = path.join(this.dataRoot(), 'images', 'gi')
     const candidates = [iconKey, `${iconKey}_Card`]
     const avatar = /^UI_AvatarIcon_(.+)$/.exec(iconKey)
     if (avatar) candidates.push(`UI_Gacha_AvatarImg_${avatar[1]}`)
@@ -262,9 +359,20 @@ export class AtlasRes {
     return null
   }
 
+  /** 索引条目里的相对路径（`images/gi/xxx.webp`）→ 绝对路径 */
+  private iconFileOfRel (rel: string): string | null {
+    if (!rel) return null
+    const file = path.join(this.dataRoot(), rel.split('/').join(path.sep))
+    try {
+      return fs.existsSync(file) ? file : null
+    } catch {
+      return null
+    }
+  }
+
   /** `QUALITY_ORANGE` / 5 / '5' → 5；`QUALITY_PURPLE` → 4 */
   private starOf (rank: unknown): number | undefined {
-    const text = String(rank ?? '').trim()
+    const text = String(Array.isArray(rank) ? rank[0] ?? '' : rank ?? '').trim()
     if (text === 'QUALITY_ORANGE') return 5
     if (text === 'QUALITY_PURPLE') return 4
     if (text === 'QUALITY_BLUE') return 3
@@ -276,16 +384,28 @@ export class AtlasRes {
   status (): AtlasStatus {
     const present = this.present
     const codex = this.hasCodex()
+    const hasIndex = fs.existsSync(path.join(this.dataRoot(), 'index.json'))
     return {
       root: this.root,
       present,
       codex,
       note: !present
         ? '未安装（可选依赖，缺失不影响攻略查询）'
-        : (this.exists('modules/aliasApi.js')
-            ? '在场（别名门面可探测；图标 / 实体信息按图鉴导出读取）'
-            : (codex ? '在场（codex 模块尚未剥离；别名门面未提供）' : '在场（codex 已剥离，别名门面未提供）'))
+        : (hasIndex
+            ? '在场（Hesperides 图鉴可用；图标 / 实体信息按需读取）'
+            : (this.exists('modules/aliasApi.js')
+                ? '在场（别名门面可探测；图鉴尚未初始化，图标 / 实体信息暂不可用）'
+                : (codex ? '在场（codex 模块尚未剥离；别名门面未提供）' : '在场（codex 已剥离，别名门面未提供）')))
     }
+  }
+}
+
+/** 读 JSON（容忍 UTF-8 BOM；坏文件返回 null） */
+function readJson (file: string): Record<string, any> | null {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+  } catch {
+    return null
   }
 }
 
