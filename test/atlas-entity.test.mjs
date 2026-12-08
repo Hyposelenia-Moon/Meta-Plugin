@@ -59,6 +59,28 @@ ok('Atlas 缺失时不抛错', !threw)
 ok('Atlas 缺失时 entityOf 返回 null', entity === null)
 ok('Atlas 缺失时 icon 返回 null', icon === null)
 
+/* ---------- 1b. 别名结果的版本化小缓存（不复制 Atlas 的别名表） ---------- */
+const tmpRoot = path.join(pluginRoot, 'test', '.test-tmp', 'atlas-alias')
+fs.rmSync(tmpRoot, { recursive: true, force: true })
+fs.mkdirSync(path.join(tmpRoot, 'modules'), { recursive: true })
+const aliasFile = path.join(tmpRoot, 'modules', 'aliasApi.js')
+fs.writeFileSync(aliasFile, [
+  'export const calls = { n: 0 }',
+  'export async function resolveAlias (name) { calls.n += 1; return { candidates: [name + "-A"] } }',
+  ''
+].join('\n'), 'utf8')
+const aliasAtlas = new AtlasRes(tmpRoot)
+const aliasMod = await import(pathToFileURL(aliasFile).href)
+const aliasFirst = await aliasAtlas.resolveAlias('胡桃')
+const aliasSecond = await aliasAtlas.resolveAlias('胡桃')
+ok('同一名字第二次走缓存（只调 Atlas 一次）', aliasMod.calls.n === 1 && aliasFirst.length === 1 && aliasSecond === aliasFirst)
+await aliasAtlas.resolveAlias('夜兰')
+ok('不同名字各调一次', aliasMod.calls.n === 2)
+const future = new Date(Date.now() + 5000)
+fs.utimesSync(aliasFile, future, future)
+await aliasAtlas.resolveAlias('胡桃')
+ok('aliasApi.js 变更后缓存整体失效', aliasMod.calls.n === 3)
+
 /* ---------- 2. 真实图鉴 ---------- */
 
 if (!realRoot) {
@@ -94,6 +116,33 @@ if (!realRoot) {
   // 缓存：第二次读取必须是同一个对象（只读一次 JSON）
   const again = atlas.entityOf('character', '阿贝多')
   ok('实体查询有缓存', again === albedo)
+
+  /* ---------- 2b. 批量解析别放大：索引只解析一次、图标走快路径、结果有缓存 ---------- */
+  const readFile = fs.readFileSync
+  let indexReads = 0
+  let recordReads = 0
+  fs.readFileSync = function (file, ...rest) {
+    const p = String(file)
+    if (p.endsWith('index.json')) indexReads += 1
+    if (/records[\\/]gi[\\/].*[\\/](character|weapon)[\\/]/.test(p)) recordReads += 1
+    return readFile.call(fs, file, ...rest)
+  }
+  try {
+    const fresh = new AtlasRes(realRoot)
+    for (const name of ['阿贝多', '神里绫华', '胡桃', '钟离', '夜兰', '温迪', '甘雨', '魈']) {
+      fresh.icon('character', name)
+    }
+    ok('批量取图标只解析一次 data/index.json', indexReads === 1)
+    ok('图标快路径不读角色记录（记录最大 277 KB）', recordReads === 0)
+    const beforeEntity = recordReads
+    fresh.entityOf('character', '阿贝多')
+    ok('只有 entityOf 才读记录', recordReads === beforeEntity + 1)
+    const a = fresh.icon('character', '胡桃')
+    ok('图标结果有缓存（同一对象）', a === fresh.icon('character', '胡桃'))
+    ok('图标缓存不随批量增长重复 stat', indexReads === 1)
+  } finally {
+    fs.readFileSync = readFile
+  }
 
   /* ---------- 3. 攻略页接线 ---------- */
   // subViews → IconResolver 用的是模块级 `atlasRes`，构造时读环境变量，先指到真实图鉴

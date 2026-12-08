@@ -92,8 +92,16 @@ export class AtlasRes {
   /** 实体查询缓存（同一进程内只读一次 JSON） */
   private readonly entityCache = new Map<string, AtlasEntity | null>()
 
-  /** `data/index.json` 缓存（一次解析，供角色/武器两个页共用） */
-  private indexDoc: Record<string, unknown> | null = null
+  /**
+   * `data/index.json` 是否已抽取
+   *
+   * 该文件 13 MB，**只解析一次、不常驻**：抽成两个名字表后立刻丢引用，
+   * 让 GC 能回收那份大对象（这里只留几百条名字 → id/图标）。
+   */
+  private indexLoaded = false
+
+  /** 图标结果缓存（同一角色一张榜单里会被反复取，避免反复 stat） */
+  private readonly iconCache = new Map<string, { rel: string, source: 'atlas' } | null>()
 
   /** 页 → 名字到索引条目的映射 */
   private readonly entryCache = new Map<string, Map<string, IndexEntry>>()
@@ -101,8 +109,11 @@ export class AtlasRes {
   /** 圣遗物套装索引缓存（套装名 → 记录文件与图标 key） */
   private artifactCache: Map<string, { file: string, iconKey: string }> | null = null
 
-  /** Hesperides 用哪个源（`data/records/gi/<源>/`）；默认 nanoka */
-  private sourceDir: string | null = null
+  /** 别名结果的版本化小缓存：`aliasApi.js` 的 mtime+size 变了才整体失效 */
+  private readonly aliasCache = new Map<string, string[]>()
+
+  /** 上一次读到的 `aliasApi.js` 版本戳 */
+  private aliasEpoch = ''
 
   constructor (root: string = defaultAtlasRoot()) {
     this.root = root
@@ -131,19 +142,46 @@ export class AtlasRes {
     return this.present
   }
 
-  /** 只载入正式公共门面；模块缓存交给 ESM，别名结果不缓存以支持实时变更。 */
+  /**
+   * 只载入正式公共门面
+   *
+   * 结果做**版本化小缓存**：`aliasApi.js` 的 mtime+size 不变就复用，
+   * 文件被 Atlas 更新时整体清空。批量渲染（榜单几十个角色）时，
+   * 同名只真正调用 Atlas 一次，不会每个头像都走一遍 ESM 导入 + 别名表查询。
+   */
   async resolveAlias (name: string): Promise<string[]> {
+    const key = String(name ?? '').trim()
+    if (!key) return []
     try {
       const file = path.join(this.root, 'modules', 'aliasApi.js')
-      if (!fs.existsSync(file)) return []
+      const stamp = this.aliasStamp(file)
+      if (!stamp) return []
+      if (stamp !== this.aliasEpoch) {
+        this.aliasCache.clear()
+        this.aliasEpoch = stamp
+      }
+      const hit = this.aliasCache.get(key)
+      if (hit) return hit
       const api = await import(pathToFileURL(file).href)
       if (typeof api.resolveAlias !== 'function') return []
-      const result = await api.resolveAlias(name, 'gi')
-      return Array.isArray(result?.candidates)
+      const result = await api.resolveAlias(key, 'gi')
+      const list = Array.isArray(result?.candidates)
         ? [...new Set(result.candidates.filter((v: unknown): v is string => typeof v === 'string' && !!v.trim()))] as string[]
         : []
+      this.aliasCache.set(key, list)
+      return list
     } catch {
       return []
+    }
+  }
+
+  /** `aliasApi.js` 的版本戳（mtime + size；文件缺失返回空串） */
+  private aliasStamp (file: string): string {
+    try {
+      const st = fs.statSync(file)
+      return `${st.mtimeMs}|${st.size}`
+    } catch {
+      return ''
     }
   }
 
@@ -159,10 +197,25 @@ export class AtlasRes {
    * 任何缺失（没装 Atlas、没初始化图鉴、没有这张图、JSON 坏）都返回 `null`，绝不抛错。
    */
   icon (kind: string, name: string): { rel: string, source: 'atlas' } | null {
-    const entity = this.entityOf(kind, name)
-    const file = entity?.iconFile
-    if (!file) return null
+    const key = `${kind}:${name}`
+    if (this.iconCache.has(key)) return this.iconCache.get(key) ?? null
+    const icon = this.readIcon(kind, name)
+    this.iconCache.set(key, icon)
+    return icon
+  }
+
+  private readIcon (kind: string, name: string): { rel: string, source: 'atlas' } | null {
     try {
+      // 快路径：索引条目直接给出图片路径（`images/gi/<key>.webp`），不必读记录
+      // ——角色记录最大 277 KB，一张榜单几十个角色时读记录纯属浪费
+      const entry = kind === 'artifact' ? null : this.entryOf(kind, name)
+      if (entry?.iconRel) {
+        const file = this.iconFileOfRel(entry.iconRel)
+        if (file) return { rel: pathToFileURL(file).href, source: 'atlas' }
+      }
+      const entity = this.entityOf(kind, name)
+      const file = entity?.iconFile
+      if (!file) return null
       if (!fs.existsSync(file)) return null
       return { rel: pathToFileURL(file).href, source: 'atlas' }
     } catch {
@@ -187,7 +240,7 @@ export class AtlasRes {
   private readEntity (kind: string, name: string): AtlasEntity | null {
     try {
       if (kind === 'artifact') return this.readArtifact(name)
-      const entry = this.entriesOf(kind).get(name)
+      const entry = this.entryOf(kind, name)
       if (!entry) return null
       const file = this.recordFile(kind, entry.id)
       if (!file) return null
@@ -244,47 +297,33 @@ export class AtlasRes {
     return path.join(backend, 'data')
   }
 
-  /** `data/index.json`（一次解析） */
-  private indexDocument (): Record<string, unknown> | null {
-    if (this.indexDoc) return this.indexDoc
+  /**
+   * 抽取 `data/index.json` 的名字表（一次、不常驻）
+   *
+   * 文件 13 MB，解析出的对象如果留着会长期占内存；这里把角色/武器两个页
+   * 抽成名字表后立刻丢掉大对象。索引缺失时只记一个"已尝试"标记，不重试。
+   */
+  private ensureIndex (): void {
+    if (this.indexLoaded) return
+    this.indexLoaded = true
     const file = path.join(this.dataRoot(), 'index.json')
-    if (!fs.existsSync(file)) return null
+    let doc: { games?: Record<string, { sources?: Record<string, unknown> }> } | null = null
     try {
-      const doc = readJson(file) as Record<string, unknown>
-      this.indexDoc = doc ?? null
-      return this.indexDoc
+      if (!fs.existsSync(file)) return
+      doc = readJson(file) as { games?: Record<string, { sources?: Record<string, unknown> }> } | null
     } catch {
-      return null
+      return
     }
-  }
-
-  /** `games.gi.sources` */
-  private sources (): Record<string, { pages?: Record<string, { entries?: Record<string, unknown> }> }> {
-    const doc = this.indexDocument() as { games?: Record<string, { sources?: Record<string, unknown> }> } | null
-    const sources = doc?.games?.gi?.sources
-    return sources && typeof sources === 'object' ? sources as never : {}
-  }
-
-  /** 记录源目录名：优先 `nanoka`，否则第一个含该页的源 */
-  private sourceOf (page: string): string {
-    const sources = this.sources()
-    const ok = (name: string) => !!sources[name]?.pages?.[page]
-    if (ok('nanoka')) return 'nanoka'
-    const first = Object.keys(sources).find(ok)
-    return first ?? this.sourceDir ?? 'nanoka'
-  }
-
-  /** 页 → 名字到索引条目 */
-  private entriesOf (kind: string): Map<string, IndexEntry> {
-    const cached = this.entryCache.get(kind)
-    if (cached) return cached
-    const map = new Map<string, IndexEntry>()
-    const page = RECORD_PAGE[kind]
-    if (page) {
-      for (const src of Object.values(this.sources())) {
-        const entries = src?.pages?.[page]?.entries
+    if (!doc) return
+    const sources = doc.games?.gi?.sources
+    if (!sources || typeof sources !== 'object') return
+    for (const kind of ['character', 'weapon']) {
+      const page = RECORD_PAGE[kind]
+      const map = new Map<string, IndexEntry>()
+      for (const src of Object.values(sources)) {
+        const entries = (src as { pages?: Record<string, { entries?: Record<string, unknown> }> } | null)?.pages?.[page]?.entries
         if (!entries || typeof entries !== 'object') continue
-        for (const [id, raw] of Object.entries(entries as Record<string, unknown>)) {
+        for (const [id, raw] of Object.entries(entries)) {
           const row = raw as { name?: unknown, rarity?: unknown, icon?: unknown } | null
           const name = String(row?.name ?? '').trim()
           if (!name || map.has(name)) continue
@@ -295,9 +334,28 @@ export class AtlasRes {
           })
         }
       }
+      this.entryCache.set(kind, map)
     }
-    this.entryCache.set(kind, map)
-    return map
+    // doc 在此之后不再被引用，交给 GC（入口处已保证 indexLoaded，不会重复解析）
+  }
+
+  /** 单个名字的索引条目（解析一次索引；没有该名字返回 null） */
+  private entryOf (kind: string, name: string): IndexEntry | null {
+    if (!RECORD_PAGE[kind]) return null
+    this.ensureIndex()
+    return this.entryCache.get(kind)?.get(name) ?? null
+  }
+
+  /** 记录源目录名：优先 `nanoka`，否则 `records/gi` 下第一个含该页的目录 */
+  private sourceOf (page: string): string {
+    const base = path.join(this.dataRoot(), 'records', 'gi')
+    if (fs.existsSync(path.join(base, 'nanoka', page))) return 'nanoka'
+    try {
+      for (const dir of fs.readdirSync(base)) {
+        if (fs.existsSync(path.join(base, dir, page))) return dir
+      }
+    } catch { /* 没有记录目录 */ }
+    return 'nanoka'
   }
 
   /** 记录文件：`data/records/gi/<源>/<页>/<id>.json` */

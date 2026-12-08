@@ -11,6 +11,7 @@
 - Atlas 运行时资产退役旧后端：`src/model/AtlasRes.ts` 改读 Hesperides 产物（`tool/Hesperides/Hesperides/data` 的 `index.json` 索引、`records/gi/<源>/{character,weapon,artifact}/` 记录、`images/gi/` 图片），不再触碰 `nanoka-atlas-backend` 的 `data/items` 与 `gallery/gi`；图标按主图 → `_Card` → 立绘回退，圣遗物套装按 `set[].name.zh` 建索引。攻略页的图标 / 实体兜底恢复可用。
 - `scripts/audit-2pc-table.mjs` 改从 Hesperides 的圣遗物记录读 2 件套描述（`set[].desc.zh`）。
 - `test/atlas-entity.test.mjs` 的真实图鉴探测改判 `tool/Hesperides/Hesperides/data/index.json`。
+- 与 Atlas 的协作边界按作者建议收敛：`data/index.json`（13 MB）只解析一次、抽成名字表后不常驻；实体详情只在需要星级 / 元素 / 武器类型时读；`icon()` 走索引里的图片路径、不读记录；圣遗物套装索引仍是惰性构建；别名结果改为**按 `aliasApi.js` 版本（mtime+size）缓存**，榜单同屏几十个角色时同名只真正调 Atlas 一次。`icon()` 结果按「kind:名字」缓存，避免重复 `stat`。
 
 ## 0.2.1
 
