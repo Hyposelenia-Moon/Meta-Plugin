@@ -73,7 +73,7 @@ export class MetaGrade extends plugin {
     const match = String(e.msg).match(RULES.grade) || []
     let raw = String(match[1] || '').replace(/\s+/g, ' ').trim()
     if (!raw) {
-      await e.reply('[Meta] 用法：#练度查询 胡桃 [面板图N]（角色名走 miao 的米游社绑定，不写 UID）')
+      await e.reply('[Meta] 用法：#练度查询 胡桃 [面板图N]（使用已绑定的米游社账号，无需填写 UID）')
       return true
     }
 
@@ -90,7 +90,7 @@ export class MetaGrade extends plugin {
       raw = raw.replace(/\s*面板图\d+\s*/g, ' ').replace(/\s+/g, ' ').trim()
     }
     if (!raw) {
-      await e.reply('[Meta] 用法：#练度查询 胡桃 [面板图N]（角色名走 miao 的米游社绑定，不写 UID）')
+      await e.reply('[Meta] 用法：#练度查询 胡桃 [面板图N]（使用已绑定的米游社账号，无需填写 UID）')
       return true
     }
 

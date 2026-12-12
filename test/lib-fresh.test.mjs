@@ -5,12 +5,13 @@
  * bot 跑的还是旧代码，表现为"改了没生效"——这条套件专门拦住它。
  *
  * 判定：`src` 下的每个 `.ts`（`.d.ts` 除外，它不产出 JS）都要有对应的 `lib` 侧 `.js`，
- *       且 `lib` 侧 mtime ≥ `src` 侧 mtime。
+ *       与同版本 TypeScript 按 tsconfig 编译的结果一致。
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { createChecks, libDir, srcDir, walkFiles } from './_helper.mjs'
-
+import ts from 'typescript'
+import { pluginRoot } from './_helper.mjs'
 const { push, ok, report } = createChecks('编译产物新鲜度（lib vs src）')
 
 // `lib/` 入库（bot 侧只允许 git pull），所以"目录不存在"本身就是异常：直接失败，不做跳过
@@ -22,6 +23,11 @@ if (!fs.existsSync(libDir)) {
 const srcFiles = walkFiles(srcDir, f => f.endsWith('.ts') && !f.endsWith('.d.ts'))
 const missing = []
 const stale = []
+const project = ts.getParsedCommandLineOfConfigFile(path.join(pluginRoot, 'tsconfig.json'), {}, ts.sys)
+const program = ts.createProgram(project.fileNames, project.options)
+const output = new Map()
+const result = program.emit(undefined, (file, data) => output.set(path.resolve(file), data))
+if (result.emitSkipped) throw new Error('无法生成编译产物，请运行 pnpm build 查看错误')
 
 for (const src of srcFiles) {
   const rel = path.relative(srcDir, src).replace(/\.ts$/, '.js')
@@ -30,12 +36,13 @@ for (const src of srcFiles) {
     missing.push(rel)
     continue
   }
-  if (fs.statSync(lib).mtimeMs < fs.statSync(src).mtimeMs) stale.push(rel)
+  const normalized = text => text.replace(/\r\n/g, '\n')
+  if (normalized(fs.readFileSync(lib, 'utf8')) !== normalized(output.get(path.resolve(lib)))) stale.push(rel)
 }
 
 push('src 下的 TS 文件数 > 0', srcFiles.length > 0, true)
 push('每个 src 都有对应的 lib 产物', missing, [])
-push('lib 产物不比 src 旧', stale, [])
+push('lib 内容与源码编译结果一致', stale, [])
 ok('lib/index.js 存在', fs.existsSync(path.join(libDir, 'index.js')))
 
 const bad = report()

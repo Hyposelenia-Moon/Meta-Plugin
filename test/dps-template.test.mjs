@@ -271,7 +271,7 @@ for (const tpl of ['rank', 'raid', 'char-dps', 'tiers']) {
       push(`${tpl}: 真渲染无 {{}} 残留、无 undefined`, [/[{]{2}|[}]{2}/.test(html) ? '残留 {{}}' : '', html.includes('undefined') ? '含 undefined' : ''].filter(Boolean), [])
       if (tpl === 'rank') {
         ok('rank 渲染含样式且不再铺旧底图', html.includes('base.css') && !html.includes('bg-rank.jpg'))
-        ok('rank 渲染含数据来源', html.includes('原神DPS数据库'))
+        ok('rank 页脚准确展示来源', /class="copyright"[^>]*>[^<]*mhydps\.cn/.test(html))
         ok('rank 渲染出金数拆分行（角N/武N）', html.includes('class="cost-split"') && /角\d+\/武[?\d]+/.test(html))
       }
       if (tpl === 'raid') ok('raid 渲染不再铺旧底图', !html.includes('bg-raid.jpg'))

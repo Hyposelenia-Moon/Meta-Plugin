@@ -91,7 +91,9 @@ for (const name of APPS) {
 // ---------- 4. pluginVersion / 配置取值 ----------
 {
   ok('pluginVersion 取自插件 package.json', /^\d+\.\d+\.\d+/.test(PV.pluginVersion))
-  ok('开发工作区读不到框架版本 → unknown', PV.yunzaiVersion === 'unknown')
+  const botPackage = path.resolve(pluginRoot, '../../package.json')
+const version = fs.existsSync(botPackage) ? JSON.parse(readText(botPackage)).version : undefined
+push('框架版本与实际安装一致，未安装时回退 unknown', PV.yunzaiVersion, version || 'unknown')
   ok('versionText 形如合并前的页脚', PV.versionText === `Created By Yz-Bot ${PV.yunzaiVersion} & ${C.PLUGIN_SIGN} ${PV.pluginVersion}`)
 
   ok('getProxy 读配置', CFG.getProxy() === 'http://127.0.0.1:7890')

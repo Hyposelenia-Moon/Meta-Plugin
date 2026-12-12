@@ -6,8 +6,8 @@
  * 且 Atlas 的 `buildV2Sections()` 同样调 `normalizeGuideSections(...)`，
  * 所以两边**应该产出同构同值的六模块**。本套件把这件事变成断言。
  *
- * 前置：需要 Atlas 仓库在场（开发工作区里有 `..\Atlas-Plugin`；bot 部署副本里没有 → **跳过并 exit 0**）。
- * 路径可用 `META_ATLAS_DIR` 覆盖。
+ * 用 META_LEGACY_ATLAS_DIR 指向迁出前的 Atlas 05f8558，META_ATLAS_DIR 可保留当前版。
+ * 未指定时兼容旧的 META_ATLAS_DIR 和同级目录，缺少可选前置则明确打印跳过。
  *
  * 对照方式：把两边都投影成同一组字段（title/kind/empty/rows[label,labelClass,items]/teams），
  * 忽略 Atlas 特有的 `badge`、`iconRef`、`image` 等展示附属字段，只比"信息"。
@@ -19,16 +19,18 @@ import { createChecks, dataDir, libDir, pluginRoot, readJson } from './_helper.m
 
 const { push, ok, report } = createChecks('等价性（vs Atlas codex 解析）')
 
-const atlasDir = process.env.META_ATLAS_DIR || path.resolve(pluginRoot, '..', 'Atlas-Plugin')
+const atlasDir = process.env.META_LEGACY_ATLAS_DIR || process.env.META_ATLAS_DIR || path.resolve(pluginRoot, '..', 'Atlas-Plugin')
 const parseFile = path.join(atlasDir, 'model', 'codexIndex', 'parse.js')
 
 if (!fs.existsSync(parseFile)) {
-  console.log(`跳过：未找到 Atlas-Plugin（${atlasDir}）；bot 部署副本里没有它属正常，开发工作区里可以设 META_ATLAS_DIR`)
+  if (process.env.META_LEGACY_ATLAS_DIR) throw new Error('META_LEGACY_ATLAS_DIR 缺少旧版攻略解析器，请使用 Atlas 05f8558')
+  console.log('跳过：缺少旧版攻略解析器，可设置 META_LEGACY_ATLAS_DIR 指向 Atlas 05f8558')
   process.exit(0)
 }
 
 const { parseGuideJson } = await import(pathToFileURL(parseFile).href)
 const { buildCodexView } = await import(pathToFileURL(path.join(libDir, 'modules', 'subViews.js')).href)
+const { listGuidePresets, selectGuidePreset } = await import(pathToFileURL(path.join(libDir, 'modules', 'guidePresets.js')).href)
 const { CodexStore } = await import(pathToFileURL(path.join(libDir, 'model', 'CodexStore.js')).href)
 
 const store = new CodexStore()
@@ -83,32 +85,40 @@ function firstDiff (a, b, trail = '') {
   return `${trail}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`
 }
 
-const sampled = store.listCharacters().slice(0, 20)
-ok('抽样角色数 ≥ 10', sampled.length >= 10)
+const characters = store.listCharacters()
+ok('可对照角色数 ≥ 10', characters.length >= 10)
 
 const diffs = []
 let compared = 0
-for (const name of sampled) {
+let expected = 0
+for (const name of characters) {
   const data = readJson(path.join(giDir, `${name}.json`))
-  const ours = project(buildCodexView(data, {
-    signature: store.getSignature(name),
-    weaponTags: store.getWeaponTags()
-  }).sections)
-  const theirsCard = parseGuideJson(data, { fileDir: giDir, fileName: name })
-  if (!theirsCard) {
-    diffs.push(`${name}: Atlas 判定为非攻略 JSON`)
-    continue
+  // 旧 Atlas 只识别单份 v2 攻略。给双方传入同一份预设，不能默认挑第一份。
+  const presets = listGuidePresets(data)
+  if (!presets.length) diffs.push(`${name}: 没有可供对照的预设`)
+  expected += presets.length
+  for (const preset of presets) {
+    const label = `${name}/${preset.name}`
+    const guide = selectGuidePreset(data, preset)
+    const ours = buildCodexView(guide, {
+      signature: store.getSignature(name),
+      weaponTags: store.getWeaponTags()
+    })
+    const theirs = parseGuideJson(guide, { fileDir: giDir, fileName: name })
+    if (!ours || !theirs) {
+      diffs.push(`${label}: ${!ours ? 'Meta' : 'Atlas'} 未解析出攻略`)
+      continue
+    }
+    compared++
+    const diff = firstDiff(project(ours.sections), project(theirs.sections), label)
+    if (diff) diffs.push(diff)
   }
-  compared++
-  const theirs = project(theirsCard.sections)
-  const diff = firstDiff(ours, theirs, name)
-  if (diff) diffs.push(diff)
 }
 
-ok(`已对照角色数 = 抽样数（${compared}）`, compared === sampled.length)
+ok(`${characters.length} 个角色的全部预设均已对照（${compared}/${expected}）`, compared === expected)
 
 if (diffs.length) {
-  console.log(`✗ 与 Atlas 不一致 ${diffs.length}/${compared} 个角色；前 5 条：`)
+  console.log(`✗ 与 Atlas 不一致或缺失 ${diffs.length} 项，前 5 条`)
   for (const d of diffs.slice(0, 5)) console.log(`   - ${d}`)
 }
 push('六模块投影逐字段一致', diffs, [])

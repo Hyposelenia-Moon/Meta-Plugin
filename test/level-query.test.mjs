@@ -66,7 +66,7 @@ const CFG = await import(pathToFileURL(path.join(libDir, 'components', 'config.j
   const fakeEvent = { msg: '#练度查询 胡桃', reply: async () => {} }
   const r = await MP.readProfile(fakeEvent, '胡桃')
   ok('无 miao 时返回 ok:false', r.ok === false)
-  ok('失败原因是中文可读文案', typeof r.error === 'string' && r.error.length > 0 && /miao|未找到/.test(r.error), r.error)
+  ok('失败原因说明用户下一步且无内部错误', typeof r.error === 'string' && /请|暂时|稍后/.test(r.error) && !/Error:|miao|config\//.test(r.error), r.error)
   const resolved = await MP.resolveUid({ msg: '#练度查询 胡桃 100000001', reply: async () => {} })
   // 2026-10-14 用户定：练度查询不带 UID（一律走 miao 绑定）→ 消息里的数字不再被当成账号
   ok('消息里的 UID 不再被采纳（走绑定）', resolved.uid === '' && !!resolved.error, JSON.stringify(resolved))

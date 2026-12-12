@@ -6,6 +6,12 @@
 
 约定：**中等及以上的代码改动**（新增或改变用户可见行为、接口、数据结构、套件数）必须在同一轮升 `package.json` 的 `version`，并在本文件顶部加一节；只改注释、错别字或纯文档时不动版本号。
 
+## 0.2.3
+
+- 普通用户查询攻略、练度和状态时显示简短的操作提示，维护信息按权限展示。
+- 修正 miao 返回数字 UID 时的账号读取，更新帮助中的命令示例。
+- 修复测试失败时退出码仍为成功的问题。旧版攻略对照按角色的每份预设分别核验，并检查构建产物与源码是否一致。
+
 ## 0.2.2
 
 - Atlas 运行时资产退役旧后端：`src/model/AtlasRes.ts` 改读 Hesperides 产物（`tool/Hesperides/Hesperides/data` 的 `index.json` 索引、`records/gi/<源>/{character,weapon,artifact}/` 记录、`images/gi/` 图片），不再触碰 `nanoka-atlas-backend` 的 `data/items` 与 `gallery/gi`；图标按主图 → `_Card` → 立绘回退，圣遗物套装按 `set[].name.zh` 建索引。攻略页的图标 / 实体兜底恢复可用。

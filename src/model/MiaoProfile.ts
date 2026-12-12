@@ -116,14 +116,16 @@ export async function resolveUid (e: YunzaiEvent, explicitUid = ''): Promise<{ u
   try {
     const common = await import(miaoUrl('apps/profile/ProfileCommon.js')) as { getTargetUid?: (ev: unknown) => Promise<string | false> }
     if (typeof common.getTargetUid === 'function') {
-      const uid = await common.getTargetUid(e)
+      // miao 会从消息正文提取 UID；练度查询只允许读取绑定账号。
+      const bindingEvent = Object.create(e, { msg: { value: '', writable: true } })
+      const uid = await common.getTargetUid(bindingEvent)
       if (uid) return { uid: String(uid) }
-      return { uid: '', prompted: (e as unknown as { _replyNeedUid?: boolean })._replyNeedUid === true, error: '没有可用的账号：请先让米游社绑定生效（miao 侧 `#扫码登录`）' }
+      return { uid: '', prompted: bindingEvent._replyNeedUid === true, error: '请先私聊发送 #扫码登录 绑定米游社' }
     }
   } catch (err) {
-    return { uid: '', error: `无法读取 miao 的账号绑定：${(err as Error)?.message || err}` }
+    return { uid: '', error: '暂时无法读取绑定信息，请稍后再试' }
   }
-  return { uid: '', error: '没有可用的账号：请先在 miao 侧绑定米游社（#扫码登录）' }
+  return { uid: '', error: '请先私聊发送 #扫码登录 绑定米游社' }
 }
 
 /** `mysArtis`（套装名 + 星级）→ 我们的 artis 形状，用于 `mysPanel` 简版面板 */
@@ -269,12 +271,12 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
   try {
     models = await miaoModels()
   } catch (err) {
-    return { ok: false, error: `加载 miao 模型失败：${(err as Error)?.message || err}` }
+    return { ok: false, error: '面板服务暂不可用，请稍后再试' }
   }
 
   const Player = models.Player
   const Character = models.Character
-  if (!Player || !Character) return { ok: false, error: 'miao 模型缺少 Player / Character（版本不兼容？）' }
+  if (!Player || !Character) return { ok: false, error: '面板服务暂不可用，请联系机器人主人' }
 
   // 角色：先用本插件索引解析（含别名），再交给 miao 拿 id
   const { findCharacter } = await import('./CharacterIndex.js')
@@ -331,7 +333,7 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
       // 与 miao 的「米游社面板更新」同款：`refreshProfile(2, true)`（force=2 + fromMys=true）
       // 是 miao `ProfileList.refreshMys` 走的调用；`refresh({profile:true})` 是它的兜底
       if (!networkOn) {
-        notes.push(`${reason} → ${QUERY_NETWORK_OFF_HINT}：只读本地缓存，未发起远程刷新`)
+        notes.push(QUERY_NETWORK_OFF_HINT)
         return
       }
       const channels: Array<[string, () => Promise<unknown>]> = [
@@ -345,15 +347,15 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
           const got = player.getProfile?.(char.id)
           if (got) profile = got
           if (targetState().complete) {
-            notes.push(`${reason} → 已用 miao「${label}」更新面板`)
+            notes.push('已更新面板')
             return
           }
-          notes.push(`${reason} → miao「${label}」未取到目标角色的完整面板`)
+          notes.push('暂时无法获取完整的角色面板')
         } catch (err) {
-          notes.push(`miao「${label}」失败（${(err as Error)?.message || err}）`)
+          notes.push('面板更新失败，请稍后再试')
         }
       }
-      notes.push(`${reason} → 三条通道都未取到目标角色的圣遗物明细（可在 miao 侧先发一次「米游社面板更新」）`)
+      notes.push('缺少圣遗物明细，请先发送「米游社面板更新」')
     }
     let profile = player.getProfile?.(char.id)
 
@@ -365,7 +367,7 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
       profile = player.getProfile?.(char.id) || profile
     }
     if (!profile || profile.hasData === false) {
-      return { ok: false, error: `没有取到「${local.name}」的面板数据：该角色可能未在米游社公开展示，或取数失败（miao 里可先发一次 #面板 试试）` }
+      return { ok: false, error: `没有取到「${local.name}」的面板数据，请确认米游社已公开展示该角色` }
     }
     // 圣遗物明细与评分都在 avatar 上（profile 上通常没有 artis）
     let avatar: Record<string, any> | null = null
@@ -510,6 +512,6 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
 
     return { ok: true, uid: resolved.uid, build, notes: tidyNotes(notes), source }
   } catch (err) {
-    return { ok: false, error: `读取 miao 面板出错：${(err as Error)?.message || err}` }
+    return { ok: false, error: '面板读取失败，请稍后重试' }
   }
 }
