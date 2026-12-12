@@ -23,23 +23,33 @@ const { ok, push, report } = createChecks('攻略数据更新时间（git 提交
 const dataDir = path.join(pluginRoot, 'data', 'gi')
 const mod = await import(pathToFileURL(path.join(pluginRoot, 'lib', 'model', 'guideDate.js')).href)
 
-/** 本插件目录里是否有可用的 git 历史（`copyPlugin` 的安装副本没有） */
-function hasGitHistory () {
+/**
+ * 本插件的攻略数据在 git 里是否**真有历史**
+ *
+ * ⚠ 不能只判断「插件目录是不是 git 工作树」：CI 里插件被复制到
+ *   `<框架>/plugins/meta-plugin`，而框架根自己是个 git 仓库，`git -C <插件目录>`
+ *   会**向上**命中框架的 `.git`，于是 `rev-parse --is-inside-work-tree` 返回 true，
+ *   但那里的历史里根本没有本插件的数据文件 —— 实测就是这么误判的。
+ *
+ * 所以改成直接问真正要问的问题：`data/gi/胡桃.json` 在这份仓库里有没有提交记录。
+ * 有才验日期取值；没有则走降级分支。
+ */
+function hasGuideHistory () {
   try {
-    const out = execFileSync('git', ['-C', pluginRoot, 'rev-parse', '--is-inside-work-tree'], {
+    const out = execFileSync('git', ['-C', pluginRoot, 'log', '-1', '--format=%cd', '--', 'data/gi/胡桃.json'], {
       encoding: 'utf8', timeout: 4000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore']
     })
-    return String(out || '').trim() === 'true'
+    return String(out || '').trim().length > 0
   } catch {
     return false
   }
 }
 
-/* ---------- 0. 无 git 历史：验降级口径，日期断言记为跳过 ---------- */
-if (!hasGitHistory()) {
+/* ---------- 0. 无本插件 git 历史：验降级口径，日期断言记为跳过 ---------- */
+if (!hasGuideHistory()) {
   // 降级本身仍要验：取不到日期必须是空串，不能是猜的日期、也不能抛错
   push('无 git 历史时降级为空串（不猜日期）', mod.guideUpdatedDate(dataDir, '胡桃'), '')
-  recordSkip('插件目录没有 .git（CI 的安装副本会排除它），日期取值断言未执行')
+  recordSkip('插件目录没有本插件数据的提交历史（CI 的安装副本不会带上），日期取值断言未执行')
   report()
   process.exit(process.exitCode || 0)
 }

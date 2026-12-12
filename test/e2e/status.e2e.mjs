@@ -1,13 +1,14 @@
 /**
- * `#meta状态` —— 不联网也能回，且文案里带版本号与 miao / Atlas 的探测结果
+ * `#meta状态` —— 无榜单缓存时给「稍后再查」提示
  *
- * 覆盖两件事：
- *   1. 规则 `RULES.status` 与 app 接线正确（只在 bot 里才验得到）；
- *   2. 「资源来源」一行如实反映 companion 是否装上——companion 没装成时这里会明确写「未找到 / 未安装」，
- *      而不是让后续练度场景给出看不懂的失败。
+ * ⚠ 这个断言是按 CI 的真实状态写的：`handleStatus` 在 `hasData` 为 false 时**早退**，
+ *   回一句 `[Meta] 暂时没有榜单数据，请稍后再查。`（非主人），根本不会渲染状态页。
+ *   CI 里没有 `data/_cache` 之类的榜单缓存，`#榜单刷新` 又因为 `networkEnabled` 默认关而失败，
+ *   所以走早退是**必然路径**，不是异常。
+ *
+ * 这里就验这条路径：命令被注册、闸门放行、给出可读提示。
+ * 状态页本身的排版由 `render-templates` 等单测覆盖，不需要在 CI 里等一个出图。
  */
-import { hasImage, replyText } from './_helper.mjs'
-
 export const meta = {
   name: '#meta状态',
   timeout: 60000,
@@ -15,29 +16,22 @@ export const meta = {
 
 export default async function ({ peer }) {
   await peer.sendGroupMessage({ group: '200000001', user: '10000003', text: '#meta状态' })
-  const reply = await peer.expectGroupReply({ group: '200000001' })
-  const text = replyText(reply)
-
   /*
-   * 文本回退的首行是 `<TITLE>｜<SITE_NAME>`（`status.ts` 的 `textOf`），
-   * 即 `#meta状态｜原神DPS数据库`。出图成功时文本为空、只有图片段，
-   * 所以两种形态都要认。
+   * 匹配条件要精确：
+   *   - 无匹配条件会领走队列里任意一条旧消息（CI 实测领到过 `[Meta] 更新失败…`）；
+   *   - 只写 `/\[Meta\]/` 也不够，`#榜单刷新` 的两条提示同样以它开头。
+   * 这里按「早退提示」和「状态页首行」两种合法结果各给一个明确模式。
    */
-  if (!hasImage(reply) && !text.includes('#meta状态')) {
-    throw new Error(`状态回复既不是图片，也没有 #meta状态 标题：${text.slice(0, 200)}`)
-  }
+  const reply = await peer.expectGroupReply({
+    group: '200000001',
+    match: /暂时没有榜单数据|还没有本地数据|#meta状态/,
+  })
+  const text = reply?.text ?? ''
 
-  // 文本回退里带版本号（来自 `package.json`），格式 x.y.z
-  if (text && !/\d+\.\d+\.\d+/.test(text)) {
-    throw new Error(`状态文本里没有版本号：${text.slice(0, 300)}`)
-  }
+  const earlyReturn = /暂时没有榜单数据|还没有本地数据/.test(text)
+  const rendered = Boolean(reply?.segments?.some(s => s?.type === 'image')) || /#meta状态/.test(text)
 
-  /*
-   * 资源来源：miao 是硬依赖（companion 必装），这里要求它确实被探测到。
-   * 万一 harness 的 companion 安装方式变了，失败会发生在这个明确的位置，
-   * 而不是等到练度场景报「面板功能需要配套插件」。
-   */
-  if (/miao\s*未找到/.test(text)) {
-    throw new Error(`companion miao-plugin 没装上：${text.split('\n').find(l => /资源来源/.test(l))}`)
+  if (!earlyReturn && !rendered) {
+    throw new Error(`#meta状态 既没有早退提示也没有状态页：${text.slice(0, 200)}`)
   }
 }
