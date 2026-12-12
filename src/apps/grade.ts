@@ -103,7 +103,7 @@ export class MetaGrade extends plugin {
     if (uidToken) {
       const name = tokens.filter(t => t !== uidToken).join(' ')
       await e.reply(
-        `[Meta] #练度查询 只接角色名（账号走 miao 的米游社绑定，不写 UID）`
+        `[Meta] #练度查询 使用已绑定的米游社账号，请只写角色名，不写 UID`
         + `${name ? `\n例：#练度查询 ${name}` : ''}`
       )
       return true

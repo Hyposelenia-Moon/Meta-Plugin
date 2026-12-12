@@ -6,6 +6,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { mock } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { createChecks, ensureTmp, libDir, pluginRoot, readText } from './_helper.mjs'
 
@@ -60,16 +61,66 @@ const CFG = await import(pathToFileURL(path.join(libDir, 'components', 'config.j
   ok('越界面板阈值回落默认', t2.big === 0.9, JSON.stringify(t2))
 }
 
-// ---------- 3. miao 薄桥：无 miao 时必须可读失败 ----------
+// ---------- 3. miao 薄桥：隔离宿主安装，真实调用面板读取、来源展示和文字回退 ----------
 {
   const MP = await import(pathToFileURL(path.join(libDir, 'model', 'MiaoProfile.js')).href)
-  const fakeEvent = { msg: '#练度查询 胡桃', reply: async () => {} }
-  const r = await MP.readProfile(fakeEvent, '胡桃')
-  ok('无 miao 时返回 ok:false', r.ok === false)
-  ok('失败原因说明用户下一步且无内部错误', typeof r.error === 'string' && /请|暂时|稍后/.test(r.error) && !/Error:|miao|config\//.test(r.error), r.error)
-  const resolved = await MP.resolveUid({ msg: '#练度查询 胡桃 100000001', reply: async () => {} })
-  // 2026-10-14 用户定：练度查询不带 UID（一律走 miao 绑定）→ 消息里的数字不再被当成账号
-  ok('消息里的 UID 不再被采纳（走绑定）', resolved.uid === '' && !!resolved.error, JSON.stringify(resolved))
+  const event = { msg: '#练度查询 胡桃', reply: async () => {} }
+  // 环境变量留空仍会扫描 bot 的 plugins 目录。只在缺依赖用例中隐藏模型入口。
+  const exists = fs.existsSync
+  const hidden = mock.method(fs, 'existsSync', file => !String(file).endsWith(path.join('models', 'index.js')) && exists(file))
+  try {
+    const r = await MP.readProfile(event, '胡桃')
+    ok('无 miao 时返回 ok:false', r.ok === false)
+    ok('失败原因说明用户下一步且无内部错误', /请联系机器人主人/.test(r.error) && !/Error:|miao|plugins|config\//i.test(r.error))
+  } finally {
+    hidden.mock.restore()
+  }
+
+  const broken = path.join(base, 'broken')
+  fs.mkdirSync(path.join(broken, 'models'), { recursive: true })
+  fs.mkdirSync(path.join(broken, 'apps', 'profile'), { recursive: true })
+  fs.writeFileSync(path.join(broken, 'models', 'index.js'), 'throw new Error("模拟导入失败")')
+  process.env.META_MIAO_PLUGIN = broken
+  const unavailable = await MP.readProfile({ uid: '100000001' }, '胡桃')
+  ok('面板模型导入失败只提示稍后重试', !unavailable.ok && unavailable.error === '面板服务暂不可用，请稍后再试')
+
+  process.env.META_MIAO_PLUGIN = path.join(pluginRoot, 'test', 'fixtures', 'miao')
+  const unbound = await MP.readProfile(event, '胡桃')
+  ok('未绑定时提示扫码登录，不限制会话', !unbound.ok && !unbound.prompted && unbound.error.includes('#扫码登录') && !unbound.error.includes('私聊'))
+  const prompted = await MP.readProfile({ ...event, prompted: true }, '胡桃')
+  ok('已由绑定服务提示时不重复回复', !prompted.ok && prompted.prompted === true)
+  const resolved = await MP.resolveUid({ msg: '#练度查询 胡桃 100000001', boundUid: 100000002 })
+  push('忽略消息里的 UID，使用绑定返回的数字 UID', resolved.uid, '100000002')
+
+  const { setupPlayer } = await import('./fixtures/miao/models/index.js')
+  const { miaoSource } = await import('../lib/components/presentation.js')
+  const { gradeText } = await import('../lib/modules/gradeText.js')
+  const channels = ['refreshProfile', 'refresh', 'refreshMysDetail']
+  const recovery = '缺少圣遗物明细，请先发送「米游社面板更新」'
+  const incomplete = '暂时无法获取完整的角色面板'
+  const failed = '面板更新失败，请稍后再试'
+  for (const [name, actions, mode, reason, notes] of [
+    ['本地完整', [], 'local', undefined, []],
+    ['首选成功', ['ok'], 'refreshed', undefined, ['已更新面板']],
+    ['第二次成功', ['error', 'ok'], 'refreshed', undefined, ['已更新面板']],
+    ['第三次成功', ['partial', 'error', 'ok'], 'refreshed', undefined, ['已更新面板']],
+    ['均不完整', ['partial', 'partial', 'partial'], 'local', incomplete, [incomplete, recovery]],
+    ['均抛错', ['error', 'error', 'error'], 'local', failed, [failed, recovery]],
+    ['联网关闭', [], 'local', CFG.QUERY_NETWORK_OFF_HINT, [CFG.QUERY_NETWORK_OFF_HINT]]
+  ]) {
+    process.env.META_CONFIG_FILE = path.join(base, name + '.yaml')
+    fs.writeFileSync(process.env.META_CONFIG_FILE, 'networkEnabled: ' + (name !== '联网关闭') + '\n')
+    const calls = setupPlayer(name === '本地完整', actions)
+    const result = await MP.readProfile({ ...event, boundUid: 100000002 }, '胡桃')
+    push(name + '：刷新顺序与停止时机', calls, channels.slice(0, actions.length))
+    push(name + '：面板读取成功', result.ok || result.error, true)
+    if (!result.ok) continue
+    const source = miaoSource(result.source, 0)
+    push(name + '：面板来源与原因', [result.source.mode, result.source.reason], [mode, reason])
+    push(name + '：来源展示', source.modeText, mode === 'refreshed' ? '本次已刷新' : '本地数据')
+    const text = gradeText({ charName: '胡桃', notes: result.notes, dims: [], suggestions: [] }, [], '')
+    push(name + '：文字回退只保留最终结果', text.split('\n').filter(line => line.startsWith('注：')), notes.map(n => '注：' + n))
+  }
 }
 
 // ---------- 4. app 与模板 ----------

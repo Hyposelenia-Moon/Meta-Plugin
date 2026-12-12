@@ -7,7 +7,7 @@
  * 所以两边**应该产出同构同值的六模块**。本套件把这件事变成断言。
  *
  * 用 META_LEGACY_ATLAS_DIR 指向迁出前的 Atlas 05f8558，META_ATLAS_DIR 可保留当前版。
- * 未指定时兼容旧的 META_ATLAS_DIR 和同级目录，缺少可选前置则明确打印跳过。
+ * 未指定时兼容旧的 META_ATLAS_DIR 和同级目录，缺少可选前置则跳过，跳过不等于通过。
  *
  * 对照方式：把两边都投影成同一组字段（title/kind/empty/rows[label,labelClass,items]/teams），
  * 忽略 Atlas 特有的 `badge`、`iconRef`、`image` 等展示附属字段，只比"信息"。
@@ -22,13 +22,21 @@ const { push, ok, report } = createChecks('等价性（vs Atlas codex 解析）'
 const atlasDir = process.env.META_LEGACY_ATLAS_DIR || process.env.META_ATLAS_DIR || path.resolve(pluginRoot, '..', 'Atlas-Plugin')
 const parseFile = path.join(atlasDir, 'model', 'codexIndex', 'parse.js')
 
+function fail (message) {
+  console.log(`✗ ${message}`)
+  process.exit(1)
+}
+
 if (!fs.existsSync(parseFile)) {
-  if (process.env.META_LEGACY_ATLAS_DIR) throw new Error('META_LEGACY_ATLAS_DIR 缺少旧版攻略解析器，请使用 Atlas 05f8558')
+  if (process.env.META_LEGACY_ATLAS_DIR) fail('META_LEGACY_ATLAS_DIR 缺少旧版攻略解析器，请使用 Atlas 05f8558')
   console.log('跳过：缺少旧版攻略解析器，可设置 META_LEGACY_ATLAS_DIR 指向 Atlas 05f8558')
   process.exit(0)
 }
 
-const { parseGuideJson } = await import(pathToFileURL(parseFile).href)
+const { parseGuideJson } = await import(pathToFileURL(parseFile).href).catch(error => {
+  fail(`无法加载旧版攻略解析器：${error.message}`)
+})
+if (typeof parseGuideJson !== 'function') fail('旧版攻略解析器未导出 parseGuideJson，请使用 Atlas 05f8558')
 const { buildCodexView } = await import(pathToFileURL(path.join(libDir, 'modules', 'subViews.js')).href)
 const { listGuidePresets, selectGuidePreset } = await import(pathToFileURL(path.join(libDir, 'modules', 'guidePresets.js')).href)
 const { CodexStore } = await import(pathToFileURL(path.join(libDir, 'model', 'CodexStore.js')).href)
@@ -104,7 +112,12 @@ for (const name of characters) {
       signature: store.getSignature(name),
       weaponTags: store.getWeaponTags()
     })
-    const theirs = parseGuideJson(guide, { fileDir: giDir, fileName: name })
+    let theirs
+    try {
+      theirs = parseGuideJson(guide, { fileDir: giDir, fileName: name })
+    } catch (error) {
+      fail(`${label}：旧版攻略解析失败：${error.message}`)
+    }
     if (!ours || !theirs) {
       diffs.push(`${label}: ${!ours ? 'Meta' : 'Atlas'} 未解析出攻略`)
       continue

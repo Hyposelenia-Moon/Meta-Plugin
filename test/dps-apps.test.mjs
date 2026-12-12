@@ -11,7 +11,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, ensureTmp, libDir, pluginRoot, readText } from './_helper.mjs'
+import { createChecks, ensureTmp, libDir, pluginRoot, readJson, readText } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('#DPS apps（阶段 4.5）')
 
@@ -92,8 +92,12 @@ for (const name of APPS) {
 {
   ok('pluginVersion 取自插件 package.json', /^\d+\.\d+\.\d+/.test(PV.pluginVersion))
   const botPackage = path.resolve(pluginRoot, '../../package.json')
-const version = fs.existsSync(botPackage) ? JSON.parse(readText(botPackage)).version : undefined
-push('框架版本与实际安装一致，未安装时回退 unknown', PV.yunzaiVersion, version || 'unknown')
+  const version = fs.existsSync(botPackage) && readJson(botPackage).version
+  if (version) {
+    push('框架版本取自 bot 根目录的 package.json', PV.yunzaiVersion, version)
+  } else {
+    push('读不到框架版本时回退 unknown', PV.yunzaiVersion, 'unknown')
+  }
   ok('versionText 形如合并前的页脚', PV.versionText === `Created By Yz-Bot ${PV.yunzaiVersion} & ${C.PLUGIN_SIGN} ${PV.pluginVersion}`)
 
   ok('getProxy 读配置', CFG.getProxy() === 'http://127.0.0.1:7890')
