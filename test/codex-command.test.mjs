@@ -157,7 +157,7 @@ ok('原视图不为空', !B.isViewEmpty(view))
     ok('有 miao：图标来源为 miao', weaponItem?.iconSource === 'miao')
     ok('有 miao：立绘可取', typeof SV.portraitOf('胡桃') === 'string')
   } else {
-    console.log('跳过：miao 不在场（挂图断言留待 bot 部署或设 META_MIAO_DIR）')
+    console.log('⏭ 跳过：miao 不在场（挂图断言留待 bot 部署或设 META_MIAO_DIR）')
     ok('无 miao：不挂 icon 字段', weaponItem?.icon === undefined)
   }
 

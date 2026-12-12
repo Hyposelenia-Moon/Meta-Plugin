@@ -157,7 +157,7 @@ pnpm build && pnpm test     # 66 套，不发真实网络请求。跳过不等�
 ```
 
 - 缺 bot / miao 时渲染类套件自动跳过；设 `META_MIAO_DIR` / `META_ATLAS_DIR` 指向真实资源可启用更严断言。
-- **CI（CI v7，`.github/workflows/ci.yml`）**：push / PR 跑 `npm install` → `tsc` → `git status --porcelain -- lib`（lib 入库门禁）→ `node test/run.mjs`。`lib-fresh` 缺少开发依赖 `typescript` 或无法读取 `tsconfig.json` 时以退出码 1 失败。
+- **CI（Yunzai-Plugin-CI，`.github/workflows/ci.yml`）**：push / PR / 手动触发，全部委托给 [`AxiuCN/Yunzai-Plugin-CI`](https://github.com/AxiuCN/Yunzai-Plugin-CI) 的 reusable workflow（`@main`）。默认四组合（Ubuntu / Windows × Node 24/26），在真实 TRSS + 真实 OneBot v11 下先跑 `pnpm test`（66 套），再跑 `test/e2e/*.e2e.mjs`。miao-plugin 与 Atlas-Plugin 作为 companion 一起装（Atlas 必须 `submodules: true`，Hesperides 是子模块），目录由 `ci/profile.mjs` 的 `env` 注入 `META_MIAO_DIR` / `META_ATLAS_DIR`。旧的「CI v7」三步门禁已退役：`tsc` 与 `node test/run.mjs` 由 harness 承担，lib 入库门禁由 `test/lib-fresh.test.mjs` 按内容比对承担（不依赖 mtime，干净检出也有效）。**所有跳过行必须带 `⏭` 前缀**，否则 harness 的 `unit.skipped` 统计不到，等于以跳过换通过。
 - 冻结门禁：`mhydps-parity`（与合并前逐字等价）、`constants-parity`（常量快照）、`codex-parity`（全部角色 × 全部预设，`META_LEGACY_ATLAS_DIR` 指向 Atlas `05f8558`，显式指定无效目录时失败，未指定且缺少旧版解析器时跳过）。
 - **行为级契约套件**（用假对象/真实构建器驱动编译产物，不查源码正则）：
   `miao-artis-contract`（`Artis` 实例形状、`sets` 件数）、

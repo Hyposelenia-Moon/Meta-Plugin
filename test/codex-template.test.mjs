@@ -203,7 +203,7 @@ if (hasMiao) {
   const alien = [...usedStatic].filter(c => !ownClasses.has(c) && !sharedClasses.has(c) && !miaoClasses.has(c))
   push('其余静态类都能在 miao 的 CSS 或本插件共享样式里找到', alien, [])
 } else {
-  console.log(`跳过：未找到 miao-plugin（${miaoDir}），无法校验借用类名；可设 META_MIAO_DIR`)
+  console.log(`⏭ 跳过：未找到 miao-plugin（${miaoDir}），无法校验借用类名；可设 META_MIAO_DIR`)
 }
 
 // ---------- 4. 页级字段契约 + 真渲染（可选）----------
@@ -251,9 +251,9 @@ if (fs.existsSync(subViewsFile)) {
     template = null
   }
   if (!template) {
-    console.log('跳过：art-template 不可解析（开发工作区正常；bot 部署副本里会真渲染）')
+    console.log('⏭ 跳过：art-template 不可解析（开发工作区正常；bot 部署副本里会真渲染）')
   } else if (!hasMiao) {
-    console.log('跳过：真渲染需要 miao 的布局文件（{{extend elemLayout}}）')
+    console.log('⏭ 跳过：真渲染需要 miao 的布局文件（{{extend elemLayout}}）')
   } else {
     const render = template.default?.render ?? template.render
     const html = render(tpl, {

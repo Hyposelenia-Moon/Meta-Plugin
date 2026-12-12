@@ -29,7 +29,7 @@ function fail (message) {
 
 if (!fs.existsSync(parseFile)) {
   if (process.env.META_LEGACY_ATLAS_DIR) fail('META_LEGACY_ATLAS_DIR 缺少旧版攻略解析器，请使用 Atlas 05f8558')
-  console.log('跳过：缺少旧版攻略解析器，可设置 META_LEGACY_ATLAS_DIR 指向 Atlas 05f8558')
+  console.log('⏭ 跳过：缺少旧版攻略解析器，可设置 META_LEGACY_ATLAS_DIR 指向 Atlas 05f8558')
   process.exit(0)
 }
 

@@ -58,7 +58,7 @@ const CI = await load('model/CharacterIndex.js')
     // 不存在的角色：miao 与 Atlas 都拿不到 → 空串（模板据此落到文字占位）
     push('没有资源的名字 → 空串（不抛错）', TV.localFaceUrl('不存在的角色ZZZ'), '')
   } else {
-    console.log(`跳过：未找到 miao 资源（${miaoRoot}）—— 兜底头像路径未校验`)
+    console.log(`⏭ 跳过：未找到 miao 资源（${miaoRoot}）—— 兜底头像路径未校验`)
     ok('miao 缺席时 localFaceUrl 也不抛错', typeof TV.localFaceUrl('莫娜') === 'string')
   }
 }

@@ -453,7 +453,7 @@ const fullBuild = {
       ok('底片副本与 miao 版字节一致（不一致请跑 node scripts/sync-card-bg.mjs）',
         fs.readFileSync(localTex).equals(fs.readFileSync(miaoTex)))
     } else {
-      console.log('     跳过：没找到 miao 的 card-bg.png，只校验本仓库副本存在')
+      console.log('     ⏭ 跳过：没找到 miao 的 card-bg.png，只校验本仓库副本存在')
     }
     ok('CSS 的底片地址指向本仓库副本', /url\("\.\/cont\/card-bg\.png"\)/.test(css))
   }

@@ -60,9 +60,18 @@ export function walkFiles (dir, filter = () => true) {
   return out.sort()
 }
 
+/**
+ * 跳过行统一前缀。
+ *
+ * `⏭` 不只是给人看的标记：Yunzai-Plugin-CI 的 runner 按它统计 `unit.skipped`
+ *（识别 `⏭` / `# SKIP` / TAP 的 `ok … # skip` 三种写法），没有它，CI 上的跳过
+ * 在 `results.json` 与 Step Summary 里完全不可见 —— 那违反「跳过必须可见、可统计」。
+ */
+const SKIP_MARK = '⏭'
+
 /** 前置缺失时打印「跳过」 */
 export function skip (why) {
-  console.log(`跳过：${why}`)
+  console.log(`${SKIP_MARK} 跳过：${why}`)
 }
 
 /** 本次套件内"部分跳过"的条数（供汇总分别统计通过/失败/跳过） */
@@ -71,7 +80,7 @@ let skipCount = 0
 /** 记录一次**部分跳过**（不退出）：汇总里单独统计（2026-10-15 审核 P2 #14） */
 export function recordSkip (why) {
   skipCount++
-  console.log(`跳过：${why}`)
+  console.log(`${SKIP_MARK} 跳过：${why}`)
 }
 
 /** 汇总后缀：有跳过时补 ` / 跳过 Z` */

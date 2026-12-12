@@ -104,7 +104,7 @@ const miaoRoot = path.join(miaoDir, 'resources')
 const hasMiao = fs.existsSync(path.join(miaoRoot, 'meta-gs', 'character'))
 
 if (!hasMiao) {
-  console.log(`跳过：未找到 miao 资源（${miaoRoot}）；bot 部署里它是同级插件，开发工作区可设 META_MIAO_DIR`)
+  console.log(`⏭ 跳过：未找到 miao 资源（${miaoRoot}）；bot 部署里它是同级插件，开发工作区可设 META_MIAO_DIR`)
 } else {
   const res = new MiaoRes(miaoRoot)
 

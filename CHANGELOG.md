@@ -6,6 +6,13 @@
 
 约定：**中等及以上的代码改动**（新增或改变用户可见行为、接口、数据结构、套件数）必须在同一轮升 `package.json` 的 `version`，并在本文件顶部加一节；只改注释、错别字或纯文档时不动版本号。
 
+## 0.2.5
+
+- CI 全面改用 `AxiuCN/Yunzai-Plugin-CI` 的 reusable workflow：真实 TRSS 框架、真实 OneBot v11 协议，默认四组合（Ubuntu / Windows × Node 24/26），替代原来的自建「CI v7」三步门禁。
+- 新增 `ci/profile.mjs`：miao-plugin 与 Atlas-Plugin 作为 companion 一起安装（Atlas 带 `submodules: true`，因为 Hesperides 是 git 子模块），目录通过 `META_MIAO_DIR` / `META_ATLAS_DIR` 注入。
+- 新增 3 个 e2e 场景：插件加载冒烟、`#meta状态`、`#榜单刷新` 的主人与普通群员权限边界。
+- 所有跳过行统一加 `⏭` 前缀（`_helper.mjs` 的 `skip()` / `recordSkip()` 及 11 处套件内直写），使跳过在 CI 的 `unit.skipped` 与 Step Summary 中可见可统计。
+
 ## 0.2.4
 
 - 练度查询缺少本地面板时，分别提示联网已关闭、面板更新失败或查询后未找到角色。只有刷新服务明确返回查询结果时才建议检查角色展示设置。

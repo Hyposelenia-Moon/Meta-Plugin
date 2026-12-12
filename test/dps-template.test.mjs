@@ -128,7 +128,7 @@ for (const tpl of ['rank', 'raid', 'char-dps', 'tiers']) {
     push('圆环底图在 miao 里都存在',
       [...ring.values()].map(u => path.basename(u)).filter(f => !fs.existsSync(path.join(miaoRoot, 'common', 'bg', f))), [])
   } else {
-    console.log(`跳过：未找到 miao 资源（${miaoRoot}）—— 圆环底图存在性未校验`)
+    console.log(`⏭ 跳过：未找到 miao 资源（${miaoRoot}）—— 圆环底图存在性未校验`)
   }
 }
 

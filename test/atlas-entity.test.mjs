@@ -15,7 +15,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, libDir, pluginRoot } from './_helper.mjs'
+import { createChecks, libDir, pluginRoot, recordSkip } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('图鉴兜底（AtlasRes.entityOf / icon）')
 
@@ -84,7 +84,7 @@ ok('aliasApi.js 变更后缓存整体失效', aliasMod.calls.n === 3)
 /* ---------- 2. 真实图鉴 ---------- */
 
 if (!realRoot) {
-  push('跳过：本机没有 Atlas 图鉴后端')
+  recordSkip('本机没有 Atlas 图鉴后端，真实图鉴断言未执行')
 } else {
   const atlas = new AtlasRes(realRoot)
   const albedo = atlas.entityOf('character', '阿贝多')
