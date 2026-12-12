@@ -21,7 +21,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 | 帮助（两小一大） | `Meta攻略帮助`（-100000） | `#meta`（总）/ `#攻略帮助`（=`#攻略`/`#攻略说明`）/ `#DPS帮助` | 三条规则同一 handler；图失败回落同源文本 |
 | DPS（含角色档位视图） | `MetaDPS`（8000+0） | `#DPS [角色] [金数\|总榜] [标签] [主C] [绿玩] [页N]`（**`#` 必填**，不再接受 `榜` 后缀） | 2026-10-15 合并原 `#胡桃dps`；2026-10-17 重定分档；**2026-10-27**：裸 `#DPS` = 全库各金档（每档 6/5/4 条）；`总榜` = 平铺总榜；`12金` / `9-12金` = 该金数平铺前 10；`#DPS 胡桃` 仍为角色档位，`胡桃 12金` 改平铺前 10；裸词 `dps` 不再认领；**2026-12-05** 起每行金数下多一行 `角N/武N`（见下「金数拆分」） |
 | 危战分档 | `Meta危战档位`（8000-5） | `#危战 <版本/首领/角色> n6\|n7` | n6/n7 **剥离**，档位必填；裸 `#危战` 是 miao 的命令，不认领；单档最多列 **10** 条，页头**不渲染副标题行**；排序 **金数升序 → 同金数耗时升序**（2026-10-17，n7/n6 同口径） |
-| 练度提升指南 | `Meta练度提升指南`（8000-5） | `#练度查询 胡桃` / `#练度查询 芙宁娜 辅助` | 攻略预设目标 × 当前配装（**不带 UID**）；miao 激活规则匹配预设，各预设独立维度与权重 |
+| 练度提升指南 | `Meta练度提升指南`（8000-5） | `#练度查询 胡桃` / `#练度查询 芙宁娜 辅助` | 使用已绑定的米游社账号，无需输入 UID。未绑定时先发送 `#扫码登录`。按 miao 激活规则匹配攻略预设 |
 | 视频名次（**后缀式**） | 随 `rank` / `raidTiers`（无独立 app） | `#DPS 刻晴 48金视频1` / `#危战 矮灵 n7 视频3` | 原 `#视频` / `#危战视频` 前缀式与 `video` app **已废除**（用户 2026-10-15 定）；「视频名次」模块开关保留，在后缀分发处拦截 |
 | 状态 | `Meta状态`（8000-10） | `#meta状态` | 含联网开关、头像缓存与「上次补图」结果 |
 | 榜单刷新 | `Meta数据管理`（8000-10，master） | `#榜单刷新` | 仅主人；旧三种写法行为相同，只留一条 |
@@ -129,13 +129,13 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
    **所有命令必须带 `#`**（2026-10-27 用户定：全部规则从 `^#?` 收紧为 `^#`，裸词不再认领；`#DPS榜` 同批废除、统一为 `#DPS`）。
    历史：合并前的 `DPS_RULES` 冻结面已按用户 2026-10-15 的决定**整体废除**（偏差 **B17**，`test/constants-parity.test.mjs` 守着"旧名一个都不许复活"）；快照仍守着**非命令**常量（标量 / 映射表 / 纯函数）与合并前逐字一致。
    子项：**帮助页只写使用者向内容**（`resources/help/help-cfg.js`）——不得出现配置键、文件名、"改配置"这类要开发者/管理员处理的说明；标题过长靠 CSS 换行（`resources/{codex,dps}/help.html` 的 `.entry-cmd` 已去掉 `nowrap`+`ellipsis`）。`test/dps-help-config.test.mjs` 的门禁守着这两点。
-4. **`lib/` 入库** — 改 `src/` 后必须 `pnpm build` 并一并提交 `lib/`（`test/lib-fresh.test.mjs` 按 mtime 判断"lib 是否落后于 src"）。
+4. **`lib/` 入库** — 改 `src/` 后必须 `pnpm build` 并一并提交 `lib/`。`test/lib-fresh.test.mjs` 逐文件比对内存编译结果与 `lib/` 的内容。
 5. **运行时只写 `out/` 与 `config/`** — 绝不写 `data/`、`lib/`、`resources/`、`scripts/`、`tool/`（写了会挡住 bot 侧的 `#更新`）。
 6. **测试不得写 `data/`** — 路径一律走 `test/.test-tmp/` 自建子目录或环境变量覆盖（`META_CONFIG_FILE` / `META_MIAO_DIR` / `META_ATLAS_DIR`）。
-7. **miao 必需、Atlas 可选** — 缺 miao 给可读提示；Atlas 缺失或异常**只降级不报错**，且**不 import 它的内部模块**（走稳定导出，见 [docs/待办与规划.md](./docs/待办与规划.md)）。
-   读面板必须走 miao 的对象契约：`Avatar.artis` 是 **`Artis` 实例**（`getArtisDetail()` 按部位 1..5、`artis.sets` 给件数、`artis.hasAttr` 判词条、`getArtisMark()` 给评分），**不要 `Array.isArray`、不要用 `names` 计件**；刷新成功只看**目标角色**（别拿账号级 `player.hasProfile` 当成功）。
+7. **miao 必需、Atlas 可选** — 练度查询缺 miao 时提示普通用户联系机器人主人，未绑定时提示发送 `#扫码登录`，不限定私聊。Atlas 缺失或异常**只降级不报错**，且**不 import 它的内部模块**（走稳定导出，见 [docs/待办与规划.md](./docs/待办与规划.md)）。
+   读面板必须走 miao 的对象契约：`Avatar.artis` 是 **`Artis` 实例**（`getArtisDetail()` 按部位 1..5、`artis.sets` 给件数、`artis.hasAttr` 判词条、`getArtisMark()` 给评分），**不要 `Array.isArray`、不要用 `names` 计件**。刷新成功只看**目标角色**的完整面板，`source.mode` 与 `source.reason` 取自刷新结果，禁止从提示文案推断。
 8. **联网默认关（查询联网层）** — 仓库侧 `networkEnabled` 默认 `false`，用于控制 DPS、危战、练度查询等业务查询中的远程数据访问与刷新；相关远程刷新点（mhydps / miao 面板）都要先读开关，关闭时不得发起受该开关管理的远程请求。**该开关不是整个插件的全局联网禁令**，不自动限制别名服务、可选插件探测、依赖安装及其他非上述业务查询的网络操作；这些操作仍须遵守各自的安全与错误处理约束。榜单 / 危战 / 练度需代理（国内直连 `mhydps.cn` 会在 TLS 握手阶段失败）；米游社 ck 由 miao 保存，本插件不保存任何凭据。
-    子项：判定统一走 `isQueryNetworkEnabled()`（**别再散写** `loadConfig().networkEnabled`），关闭文案统一用 `QUERY_NETWORK_OFF_HINT`（含"只管辖查询类远程访问"这句，不得自创措辞）；`AvatarStore` 的榜单头像下载属查询类资源、同样受管。两层开关的划分见第 12 条。
+    子项：判定统一走 `isQueryNetworkEnabled()`（**别再散写** `loadConfig().networkEnabled`），关闭文案统一用 `QUERY_NETWORK_OFF_HINT`（「当前仅查询已保存的资料，暂不联网更新」）。`AvatarStore` 的榜单头像下载属查询类资源、同样受管。两层开关的划分见第 12 条。
 9. **锅巴模板替换必须用回调** — `template.replace(re, () => String(value))`：直接传字符串会把值里的 `$&` / `$1` 当替换语法（`src/guoba/index.ts`）。
 10. **编辑器静默陷阱** — 事件委托必须 `closest('[data-act]')` 往上找（行尾图标是内联 SVG，`e.target` 常是 `<path>`）；保存失败（`res` 为 `null`）时**先返回**，否则会清掉未落盘草稿；`git diff --cached` 必须带 `-z`（默认 `quotePath` 会把中文路径转义，逐行比较会把自己人判成"范围外"而阻止提交）；改过共享层**必须重启编辑器进程**（长驻进程会缓存旧模块）。
 11. **框架截图契约** — `runtime.render(plugin, path, data, cfg)` 的 `retType` 属于**第 4 参**；本版 `puppeteer.screenshot` 返回**图片消息段**（不是 base64），拿到段要直接 `e.reply` 发送；只有当框架已经自己发图（返回 `true`）或我们确实拿到图时才 `return true`，否则一律 `false` 交同源文本回退。
@@ -153,12 +153,12 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 ## 测试
 
 ```bash
-pnpm build && pnpm test     # 66 套；任意 cwd 可跑、不发真实网络、缺前置自动跳过
+pnpm build && pnpm test     # 66 套，不发真实网络请求。跳过不等于通过
 ```
 
 - 缺 bot / miao 时渲染类套件自动跳过；设 `META_MIAO_DIR` / `META_ATLAS_DIR` 指向真实资源可启用更严断言。
-- **CI（CI v7，`.github/workflows/ci.yml`）**：push / PR 跑 `npm install` → `tsc` → `git status --porcelain -- lib`（lib 入库门禁）→ `node test/run.mjs`；干净检出必须**先编译**再跑套件，否则 git 不保留 mtime 会让 `lib-fresh` 误红（`lib-fresh` 改内容门禁仍列在待办里）。
-- 冻结门禁：`mhydps-parity`（与合并前逐字等价）、`constants-parity`（常量快照）、`codex-parity`（131/131 逐字段）。
+- **CI（CI v7，`.github/workflows/ci.yml`）**：push / PR 跑 `npm install` → `tsc` → `git status --porcelain -- lib`（lib 入库门禁）→ `node test/run.mjs`。`lib-fresh` 缺少开发依赖 `typescript` 或无法读取 `tsconfig.json` 时以退出码 1 失败。
+- 冻结门禁：`mhydps-parity`（与合并前逐字等价）、`constants-parity`（常量快照）、`codex-parity`（全部角色 × 全部预设，`META_LEGACY_ATLAS_DIR` 指向 Atlas `05f8558`，显式指定无效目录时失败，未指定且缺少旧版解析器时跳过）。
 - **行为级契约套件**（用假对象/真实构建器驱动编译产物，不查源码正则）：
   `miao-artis-contract`（`Artis` 实例形状、`sets` 件数）、
   `grade-guide-targets`（`kind` 分桶、组合候选、建议口径）、
@@ -169,10 +169,9 @@ pnpm build && pnpm test     # 66 套；任意 cwd 可跑、不发真实网络、
 
 ## 待办（摘要）
 
-1. **`lib-fresh` 改内容门禁** —— 现在按 mtime 判断，干净检出恒红；改为比较产物内容。
-2. **真机复测两处口径**：miao 面板取数（`#练度查询` 的实时数据）、模块开关与 `networkEnabled` 的组合行为。
-3. **Atlas 对接收尾**：双向候选结合本仓库角色集合裁决、图标路径与实体信息、codex 旧资产移交；Atlas 侧移除 `syncCodexRepo()`（旧仓库改名后 bot 日志仍 502）。
-4. **`Mhydps-Plugin` 远端仓库**是否 Archive / 删除待确认（本地两处副本已清空）。
-5. **真机验证补跑**：`#胡桃攻略`（图 / 文本回退）、编辑器四项（重命名 / 同秒连续替换撤销 / 同名删除 / 他人暂存提交）。
+1. **真机复测两处口径**：miao 面板取数（`#练度查询` 的实时数据）、模块开关与 `networkEnabled` 的组合行为。
+2. **Atlas 对接收尾**：双向候选结合本仓库角色集合裁决、图标路径与实体信息、codex 旧资产移交；Atlas 侧移除 `syncCodexRepo()`（旧仓库改名后 bot 日志仍 502）。
+3. **`Mhydps-Plugin` 远端仓库**是否 Archive / 删除待确认（本地两处副本已清空）。
+4. **真机验证补跑**：`#胡桃攻略`（图 / 文本回退）、编辑器四项（重命名 / 同秒连续替换撤销 / 同名删除 / 他人暂存提交）。
 
 细节见 [docs/待办与规划.md](./docs/待办与规划.md)。

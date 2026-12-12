@@ -99,9 +99,9 @@ export const profileImgSrc = [
     outside.startsWith('file:///') && decodeURIComponent(outside).endsWith('/fan-repo/胡桃/胡桃_1_a_b.webp'), outside)
 }
 
-// ---------- 4. 取图顺序与降级（本工作区没有 bot / 图库） ----------
+// ---------- 4. 对不存在的角色验证降级，不受已安装的图库影响 ----------
 {
-  const r = mod.heroImageOf('胡桃')
+  const r = mod.heroImageOf('无对应图库的测试角色_123456')
   ok('取不到图时返回空串而不是抛错', r.rel === '', r.rel)
   ok('降级原因可读', typeof r.note === 'string' && r.note.length > 0, r.note)
   push('空角色名也优雅失败', mod.heroImageOf('').rel, '')

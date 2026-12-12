@@ -167,14 +167,16 @@ const ownClasses = new Set()
 for (const m of styleBlock.matchAll(/\.([A-Za-z\u4e00-\u9fa5][\w\u4e00-\u9fa5-]*)/g)) ownClasses.add(m[1])
 
 /*
- * 共享组件类（`.mx-*`）来自 `resources/common/meta-ui.css`（2026-10-15 UI 重构）；
+ * 核对模板实际引入的共享样式表。
  * 它们和 miao 的借来类一样是"外部已定义"的合法类名，只是来源是本插件自己的共享样式。
  */
 const sharedClasses = new Set()
 {
-  const shared = path.join(pluginRoot, 'resources', 'common', 'meta-ui.css')
+  for (const name of ['base.css', 'components.css', 'meta-ui.css']) {
+    const shared = path.join(pluginRoot, 'resources', 'common', name)
   if (fs.existsSync(shared)) {
     for (const m of readText(shared).matchAll(/\.([A-Za-z\u4e00-\u9fa5][\w\u4e00-\u9fa5-]*)/g)) sharedClasses.add(m[1])
+  }
   }
 }
 
