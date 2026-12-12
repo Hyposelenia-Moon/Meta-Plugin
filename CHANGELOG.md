@@ -6,6 +6,14 @@
 
 约定：**中等及以上的代码改动**（新增或改变用户可见行为、接口、数据结构、套件数）必须在同一轮升 `package.json` 的 `version`，并在本文件顶部加一节；只改注释、错别字或纯文档时不动版本号。
 
+## 0.2.6
+
+- 修复 CI 失败：`test/guide-date.test.mjs` 在 Yunzai-Plugin-CI 的安装副本里恒红。harness 的 `copyPlugin` 会排除 `.git`，而该套件断言「已提交的数据文件返回 YYYY.MM.DD」，没有版本历史时必然取不到日期。改为先探测 git 历史：有才验日期，没有则验证「降级为空串、不猜日期」这一实际行为并记为可见跳过。
+- 修正 e2e 场景的上下文用法：`identity` 在 `peer` 上而非 `ctx` 上（`ctx` 只暴露 `peer` / `framework` / `redis` / `http` / `fixtures` / `log` / `env` / `cleanup`），三个场景都已按真实结构改正。
+- `replyText()` 改为只取文本段：出图成功时回复只有图片段，原先返回 `[image]` 占位会把文案断言误导成失败。
+- `#meta状态` 场景的断言改为匹配真实文案（首行是 `#meta状态｜原神DPS数据库`，不含 "Meta" 字样），并同时接受图片与文本两种形态。
+- 权限场景的超时判定收紧为 `^等待.*超时（\d+ms）`，避免把「真的收到了不该有的回复」误当成超时放过。
+
 ## 0.2.5
 
 - CI 全面改用 `AxiuCN/Yunzai-Plugin-CI` 的 reusable workflow：真实 TRSS 框架、真实 OneBot v11 协议，默认四组合（Ubuntu / Windows × Node 24/26），替代原来的自建「CI v7」三步门禁。

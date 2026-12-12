@@ -4,15 +4,45 @@
  * 用户 2026-10-17 定：这个时间必须是**攻略数据本身**的修改时间，
  * 不能因为 UI/图片/样式变化或 `git pull` 刷新 mtime 而变。
  * 因此实现取的是 git 里该数据文件的最后提交日期；mtime 变化必须**不影响**结果。
+ *
+ * ⚠ 本套件需要 `.git`：
+ *   实现读的是 `git log`，而 Yunzai-Plugin-CI 的 `copyPlugin` 会把插件复制进
+ *   `<bot>/plugins/<包名>` 并**排除 `.git`**（`runner/lib/framework.mjs` 的 exclude 列表）。
+ *   那种安装副本里没有版本历史，取不到日期是**设计内的降级**（`guideDate.ts` 注释写明
+ *   「不在 git 仓库里 → 返回空串，页面写未提供，绝不猜一个日期」）。
+ *   所以这里的分叉是：有 `.git` 才验日期，没有就记为**可见跳过**（`⏭`），
+ *   不把它判成失败——否则 CI 上这条永远是红的，而那并不是代码错。
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { createChecks, pluginRoot } from './_helper.mjs'
+import { createChecks, pluginRoot, recordSkip } from './_helper.mjs'
 
 const { ok, push, report } = createChecks('攻略数据更新时间（git 提交日期）')
 const dataDir = path.join(pluginRoot, 'data', 'gi')
 const mod = await import(pathToFileURL(path.join(pluginRoot, 'lib', 'model', 'guideDate.js')).href)
+
+/** 本插件目录里是否有可用的 git 历史（`copyPlugin` 的安装副本没有） */
+function hasGitHistory () {
+  try {
+    const out = execFileSync('git', ['-C', pluginRoot, 'rev-parse', '--is-inside-work-tree'], {
+      encoding: 'utf8', timeout: 4000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore']
+    })
+    return String(out || '').trim() === 'true'
+  } catch {
+    return false
+  }
+}
+
+/* ---------- 0. 无 git 历史：验降级口径，日期断言记为跳过 ---------- */
+if (!hasGitHistory()) {
+  // 降级本身仍要验：取不到日期必须是空串，不能是猜的日期、也不能抛错
+  push('无 git 历史时降级为空串（不猜日期）', mod.guideUpdatedDate(dataDir, '胡桃'), '')
+  recordSkip('插件目录没有 .git（CI 的安装副本会排除它），日期取值断言未执行')
+  report()
+  process.exit(process.exitCode || 0)
+}
 
 /* ---------- 1. 正常取到 `YYYY.MM.DD` ---------- */
 const date = mod.guideUpdatedDate(dataDir, '胡桃')

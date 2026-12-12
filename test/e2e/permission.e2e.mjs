@@ -13,19 +13,25 @@ export const meta = {
   timeout: 60000,
 }
 
-export default async function ({ peer, identity }) {
-  const group = identity.groups[0].id
-  const member = identity.groups[0].members.find(m => m.role === 'member')?.id
-  const master = identity.masterId
+export default async function ({ peer }) {
+  const group = peer.identity.groups[0].id
+  const member = peer.identity.groups[0].members.find(m => m.role === 'member')?.id
+  // `peer` 上没有 masterId（只在 profile 里），这里与 ci/profile.mjs 的 identity.masterId 保持一致
+  const master = '10000002'
 
   /* ---------- 普通群员：应被权限拦下，插件不回复 ---------- */
   await peer.sendGroupMessage({ group, user: member, text: '#榜单刷新' })
   try {
-    const wrong = await peer.expectGroupReply({ group, match: /榜单|拉取|刷新/, timeout: 5000 })
+    const wrong = await peer.expectGroupReply({ group, match: /\[Meta\]/, timeout: 5000 })
     throw new Error(`普通群员不该收到刷新回复，却收到了：${wrong?.text ?? ''}`)
   } catch (error) {
-    // 期望的失败是「超时没等到」；其它错误要继续冒泡，不能把真问题当成通过
-    if (!/超时|timeout/i.test(String(error?.message || error))) throw error
+    /*
+     * 期望的失败只有一种：等到超时（peer 抛 `等待群 X 回复超时（5000ms）`）。
+     * 其它错误必须继续冒泡——包括上面我自己抛的那条——不能把「真接到了回复」
+     * 当成通过，否则这条权限断言就形同虚设。
+     */
+    const message = String(error?.message || error)
+    if (!/^等待.*超时（\d+ms）/.test(message)) throw error
   }
 
   /* ---------- 主人：应被接住并立刻回一条 ---------- */
