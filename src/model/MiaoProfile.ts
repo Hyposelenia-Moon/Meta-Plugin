@@ -25,10 +25,11 @@ const MISSING_PANEL_HINT = '面板功能需要配套插件，请联系机器人�
 const LOGIN_HINT = '请先发送 #扫码登录 绑定米游社账号'
 
 type PanelState = 'local' | 'refreshed' | 'network-off' | 'incomplete' | 'error'
+const PANEL_UPDATE_FAILED = '面板更新失败，请稍后再试'
 const PANEL_REASONS: Partial<Record<PanelState, string>> = {
   'network-off': QUERY_NETWORK_OFF_HINT,
   incomplete: '暂时无法获取完整的角色面板',
-  error: '面板更新失败，请稍后再试'
+  error: PANEL_UPDATE_FAILED
 }
 
 export interface ProfileResult {
@@ -329,10 +330,13 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
         player.refreshMysDetail?.bind(player, 2)
       ]
       let state: PanelState = 'error'
+      let queried = false
       for (const run of channels) {
         if (!run) continue
         try {
-          await run()
+          const result = await run()
+          // miao 的 refreshProfile 返回更新数量（可为 0），通用 refresh 即使失败也可能返回 undefined。
+          if (result === true || (typeof result === 'number' && result >= 0)) queried = true
           profile = player.getProfile?.(char.id) || profile
           if (profile && profile.hasData !== false && targetState().complete) return 'refreshed'
           state = 'incomplete'
@@ -340,11 +344,16 @@ export async function readProfile (e: YunzaiEvent, charName: string, explicitUid
           state = 'error'
         }
       }
+      if (!profile || profile.hasData === false) return queried ? 'incomplete' : 'error'
       return state
     }
 
     const panelState = await fetchPanel()
     if (!profile || profile.hasData === false) {
+      if (panelState === 'network-off') {
+        return { ok: false, error: `没有找到「${local.name}」的本地面板。${QUERY_NETWORK_OFF_HINT}` }
+      }
+      if (panelState === 'error') return { ok: false, error: PANEL_UPDATE_FAILED }
       return { ok: false, error: `没有取到「${local.name}」的面板数据，请确认米游社已公开展示该角色` }
     }
     // 圣遗物明细与评分都在 avatar 上（profile 上通常没有 artis）

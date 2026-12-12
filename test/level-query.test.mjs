@@ -121,6 +121,21 @@ const CFG = await import(pathToFileURL(path.join(libDir, 'components', 'config.j
     const text = gradeText({ charName: '胡桃', notes: result.notes, dims: [], suggestions: [] }, [], '')
     push(name + '：文字回退只保留最终结果', text.split('\n').filter(line => line.startsWith('注：')), notes.map(n => '注：' + n))
   }
+
+  for (const [name, actions, expected] of [
+    ['关闭联网', [], '没有找到「胡桃」的本地面板。' + CFG.QUERY_NETWORK_OFF_HINT],
+    ['通道均报错', ['error', 'error', 'error'], failed],
+    ['通道不可用', ['unavailable', 'partial', 'unavailable'], failed],
+    ['查询完成但没有该角色', ['queried', 'partial', 'unavailable'], '没有取到「胡桃」的面板数据，请确认米游社已公开展示该角色'],
+    ['刷新取得面板', ['error', 'ok'], 'refreshed']
+  ]) {
+    process.env.META_CONFIG_FILE = path.join(base, '无面板-' + name + '.yaml')
+    fs.writeFileSync(process.env.META_CONFIG_FILE, 'networkEnabled: ' + (actions.length > 0) + '\n')
+    const calls = setupPlayer(false, actions, false)
+    const result = await MP.readProfile({ ...event, boundUid: 100000002 }, '胡桃')
+    push('无面板·' + name + '：调用顺序', calls, channels.slice(0, actions.length))
+    push('无面板·' + name + '：结果', result.ok ? result.source.mode : result.error, expected)
+  }
 }
 
 // ---------- 4. app 与模板 ----------
