@@ -104,7 +104,7 @@ export function stableStringify (value) {
   return JSON.stringify(walk(value))
 }
 
-/** 断言收集器：`report()` 返回失败条数并打印汇总 */
+/** report 同时返回失败数并设置退出码，避免仅调用 report 的套件被判为通过。 */
 export function createChecks (title) {
   const checks = []
   const push = (what, got, want) => {
@@ -116,6 +116,7 @@ export function createChecks (title) {
       console.log(`${c.ok ? '✓' : '✗'} ${c.what}${c.ok ? '' : `：${JSON.stringify(c.got)}（期望 ${JSON.stringify(c.want)}）`}`)
     }
     const bad = checks.filter(c => !c.ok).length
+    if (bad) process.exitCode = 1
     console.log(`${title}：${checks.length - bad}/${checks.length}${bad ? ' ← 有失败' : ' 全通过'}${skipSuffix()}`)
     return bad
   }

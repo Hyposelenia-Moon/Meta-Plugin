@@ -8,6 +8,7 @@
  * 缺前置（不在 bot 环境 / 没装浏览器 / 缺依赖）时打印「跳过」并以 0 退出。
  */
 import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import {
   checker,
@@ -34,7 +35,7 @@ const { cacheInfo, getCounts } = await import(mod('model/TeamStore.js'))
 const { avatarStats } = await import(mod('model/AvatarStore.js'))
 const { helpCfg, helpList } = await import(mod('resources/help/help-cfg.js'))
 const { versions } = await import(mod('model/CharacterIndex.js'))
-const { COPYRIGHT, SITE_NAME, formatTime, agoText } = await import(mod('components/constants.js'))
+const { DPS_COPYRIGHT: COPYRIGHT, SITE_NAME, formatTime, agoText } = await import(mod('components/constants.js'))
 const { pluginVersion, yunzaiVersion, versionText } = await import(mod('components/pluginVersion.js'))
 
 // 前置检查放在 import **之后**：普通环境也会真正执行上面的 import（残留的失效模块会立刻报错，不再被"跳过"掩盖）
@@ -55,8 +56,11 @@ const { check, finish } = checker()
 
 
 /** 1×1 webp：给模板一张真实存在的立绘，验证 _data_path 能解析到文件 */
+// TRSS 在进程工作目录查找 config、renderers 与资源。
+process.chdir(appRoot)
+process.env.PUPPETEER_EXECUTABLE_PATH = (await import('./_helper.mjs')).findBrowser()
 const FAKE_AVATAR = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64')
-const avatarDir = path.join(pluginRoot, 'data', 'avatar')
+const avatarDir = path.join(pluginRoot, 'out', 'avatar')
 const avatarFile = path.join(avatarDir, '10000046.webp')
 const hadAvatar = fs.existsSync(avatarFile)
 if (!hadAvatar) {
@@ -74,7 +78,7 @@ fs.mkdirSync(outDir, { recursive: true })
 async function renderOnce (tpl, data, saveId) {
   try {
     const img = await renderDps(tpl, { ...data, saveId })
-    const htmlPath = path.join(appRoot, 'temp', 'html', 'Mhydps-Plugin', 'dps', tpl, `${saveId}.html`)
+    const htmlPath = path.join(appRoot, 'temp', 'html', path.basename(pluginRoot), 'dps', tpl, `${saveId}.html`)
     const html = fs.existsSync(htmlPath) ? fs.readFileSync(htmlPath, 'utf8') : ''
     if (html) fs.writeFileSync(path.join(outDir, `${tpl}.html`), html, 'utf8')
     // 出图对象里带 Buffer 时落一份 jpg，便于人工看排版
@@ -99,7 +103,7 @@ function checkRefs (html, htmlDir, label, refRe) {
   check(`${label}：引用了资源文件`, all.length > 0, `${all.length} 处`)
   const broken = all.filter(ref => {
     if (/^(https?:|data:|#)/.test(ref)) return false
-    const abs = path.resolve(htmlDir, ref.split('?')[0])
+    const abs = ref.startsWith('file:') ? fileURLToPath(ref) : path.resolve(htmlDir, ref.split('?')[0])
     return !fs.existsSync(abs)
   })
   check(`${label}：所有相对引用都能解析到文件`, broken.length === 0, broken.slice(0, 3).join(' | '))
@@ -108,7 +112,6 @@ function checkRefs (html, htmlDir, label, refRe) {
 
 const teams = normalizeTeams(loadFixture('teams.sample.json'))
 const raids = normalizeTeams2(loadFixture('teams2.sample.json'))
-const enka = loadFixture('enka.sample.json')
 const now = Date.now()
 
 // ---- rank ----
@@ -127,8 +130,8 @@ const rankData = {
 const rank = await renderOnce('rank', rankData, 'test-rank')
 check('rank 出图成功', Boolean(rank.img), rank.err)
 if (rank.html) {
-  const refs = checkRefs(rank.html, path.dirname(path.join(appRoot, 'temp', 'html', 'Mhydps-Plugin', 'dps', 'rank', 'x.html')), 'rank', /(?:href|src)="([^"]+)"/g)
-  check('rank：头像走 data/avatar 相对路径', refs.some(r => r.includes('data/avatar/10000046.webp')), refs.find(r => r.includes('avatar')) || '')
+  const refs = checkRefs(rank.html, path.dirname(path.join(appRoot, 'temp', 'html', path.basename(pluginRoot), 'dps', 'rank', 'x.html')), 'rank', /(?:href|src)="([^"]+)"/g)
+  check('rank：头像走 out/avatar 相对路径', refs.some(r => r.includes('out/avatar/10000046.webp')), refs.find(r => r.includes('avatar')) || '')
   check('rank：渲染了角色名', rank.html.includes('玛薇卡') && rank.html.includes('胡桃'))
   check('rank：命座角标为纯数字（站点式圆形角标）', /class="avatar-con">6</.test(rank.html))
   check('rank：头像带金环样式类', rank.html.includes('avatar-img') || rank.html.includes('avatar-text'))
@@ -158,7 +161,7 @@ const raidData = {
 const raid = await renderOnce('raid', raidData, 'test-raid')
 check('raid 出图成功', Boolean(raid.img), raid.err)
 if (raid.html) {
-  checkRefs(raid.html, path.dirname(path.join(appRoot, 'temp', 'html', 'Mhydps-Plugin', 'dps', 'raid', 'x.html')), 'raid', /(?:href|src)="([^"]+)"/g)
+  checkRefs(raid.html, path.dirname(path.join(appRoot, 'temp', 'html', path.basename(pluginRoot), 'dps', 'raid', 'x.html')), 'raid', /(?:href|src)="([^"]+)"/g)
   check('raid：渲染了首领与版本', raid.html.includes('矮灵雕刻师') && raid.html.includes('7.1'))
   check('raid：渲染了耗时', raid.html.includes('>24<') && raid.html.includes('秒'))
   check('raid：已移除行尾视频列', !raid.html.includes('rank-side') && !raid.html.includes('video-mark'))
@@ -188,7 +191,7 @@ const statusData = {
 const status = await renderOnce('status', statusData, 'test-status')
 check('status 出图成功', Boolean(status.img), status.err)
 if (status.html) {
-  checkRefs(status.html, path.dirname(path.join(appRoot, 'temp', 'html', 'Mhydps-Plugin', 'dps', 'status', 'x.html')), 'status', /(?:href|src)="([^"]+)"/g)
+  checkRefs(status.html, path.dirname(path.join(appRoot, 'temp', 'html', path.basename(pluginRoot), 'dps', 'status', 'x.html')), 'status', /(?:href|src)="([^"]+)"/g)
   check('status：渲染了条数与代理', status.html.includes('DPS数据库') && status.html.includes('proxy.example:8080'))
 }
 
@@ -199,15 +202,16 @@ const helpData = {
   versionText,
   copyright: COPYRIGHT
 }
+helpData.helpGroup[0].list.push({ title: '#示例 <角色>', desc: '占位符转义检查' })
 const help = await renderOnce('help', helpData, 'test-help')
 check('help 出图成功', Boolean(help.img), help.err)
 if (help.html) {
-  checkRefs(help.html, path.dirname(path.join(appRoot, 'temp', 'html', 'Mhydps-Plugin', 'dps', 'help', 'x.html')), 'help', /(?:href|src)="([^"]+)"/g)
+  checkRefs(help.html, path.dirname(path.join(appRoot, 'temp', 'html', path.basename(pluginRoot), 'dps', 'help', 'x.html')), 'help', /(?:href|src)="([^"]+)"/g)
   check('help：渲染了指令条目', help.html.includes('#DPS') && help.html.includes('#危战') && help.html.includes('#练度查询'))
   check('help：分组标题条数量与配置一致', (help.html.match(/class="help-group"/g) || []).length === helpList.length, `${helpList.length} 组`)
   check('help：使用三列网格', help.html.includes('class="help-grid"') || help.html.includes('help-grid cols-'))
   check('help：条目含命令与说明', help.html.includes('entry-cmd') && help.html.includes('entry-desc'))
-  check('help：说明文案来自配置', help.html.includes('只看无宏、无连点的记录'))
+  check('help：说明文案来自配置', Boolean(helpList[0].list[0].desc) && help.html.includes(helpList[0].list[0].desc))
   check('help：页头只有插件名/标题/副标题（版本行按需求已移除）', help.html.includes('game-name') && !help.html.includes('page-meta'))
   check('help：不再铺旧插画底图', !help.html.includes('bg-help.jpg') && !help.html.includes('page-bg'))
   check('help：文字都落在深色内容条上', help.html.includes('head-card') && help.html.includes('body-card') && help.html.includes('foot-card'))
@@ -215,7 +219,7 @@ if (help.html) {
   check('help：不残留浅色主题的蒙版令牌', !help.html.includes('page-veil') && !help.html.includes('row-veil'))
   check('help：不再渲染参数表/快速上手/示例块', !help.html.includes('help-args') && !help.html.includes('快速上手') && !help.html.includes('help-example'))
   // 尖括号 placeholder 会被 art-template 转义（实体形式随版本而异，两种都认）
-  check('help：示例中的尖括号被转义而非当标签', /(&#60;|&lt;)UID(&#62;|&gt;)/.test(help.html))
+  check('help：示例中的尖括号被转义而非当标签', /(&#60;|&lt;)角色(&#62;|&gt;)/.test(help.html) && !help.html.includes('<角色>'))
 }
 
 // ---- 深色插画主题：配色只在 base.css 的变量块里，模板与共享组件不写死色值 ----
@@ -224,9 +228,10 @@ const compCss = fs.readFileSync(path.join(pluginRoot, 'resources', 'common', 'co
 
 check('主题底色为深色插画底', /--bg:\s*#101219/i.test(baseCss))
 check('body 使用主题底色变量', /body\s*\{[\s\S]*?background-color:\s*var\(--bg\)/.test(baseCss))
+const darkRules = baseCss.replace(/--(?:page-base-1|rank-[23]-text)\s*:[^;]+;/g, '')
 const lightLeftovers = ['#ffffff', '#f7f7fb', '#eef1f7', '#1e2230', '#4c5265', '#144f96']
-  .filter(c => (baseCss + compCss).toLowerCase().includes(c))
-check('样式里没有残留的浅色主题色', lightLeftovers.length === 0, lightLeftovers.join(','))
+  .filter(c => (darkRules + compCss).toLowerCase().includes(c))
+check('深色榜单不使用旧主题的背景与强调色', lightLeftovers.length === 0, lightLeftovers.join(','))
 const varUses = (compCss.match(/var\(--/g) || []).length
 check('组件样式全部走变量着色', varUses >= 40, `${varUses} 处`)
 

@@ -10,14 +10,14 @@
  * 全部用临时目录造夹具，不读真实 Atlas 安装。
  */
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { createChecks } from './_helper.mjs'
+import { createChecks, ensureTmp } from './_helper.mjs'
 import { buildIndex } from '../scripts/build-index.mjs'
 
 const { push, ok, report } = createChecks('索引来源（Hesperides / 快照兜底）')
 
-const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'meta-index-'))
+const tmpRoot = fs.mkdtempSync(path.join(ensureTmp(), 'meta-index-'))
+const fixtureIndex = (backend, snapshot) => buildIndex({ backend, snapshot, discover: false, outFile: null })
 const writeJson = (file, data) => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, JSON.stringify(data, null, 2))
@@ -50,7 +50,7 @@ try {
     content: { list: { set: { 1: { name: { zh: '测试套装丙' } }, 2: { name: { zh: '测试套装丁' } } } } }
   })
 
-  const h = buildIndex({ backend: hes, outFile: null })
+  const h = fixtureIndex(hes)
   push('Hesperides：识别为 hesperides 来源', h.source, 'hesperides')
   push('Hesperides：武器名去重并按拼音排序', h.index.authoritative.weapons, ['测试弓乙', '测试剑甲'])
   ok('Hesperides：角色名并入 data/gi 文件名', h.index.authoritative.characters.includes('测试角色甲'))
@@ -72,7 +72,7 @@ try {
 
   let legacyMsg = ''
   try {
-    buildIndex({ backend: legacy, snapshot: path.join(tmpRoot, 'missing.json'), outFile: null })
+    fixtureIndex(legacy, path.join(tmpRoot, 'missing.json'))
   } catch (err) {
     legacyMsg = String(err?.message ?? err)
   }
@@ -89,7 +89,7 @@ try {
     authoritative: { weapons: ['快照剑'], characters: ['快照角色'], artifacts: ['快照套装'] },
     localOnly: { weapons: [], characters: [], artifacts: [] }
   })
-  const s = buildIndex({ backend: path.join(tmpRoot, 'not-installed'), snapshot: snapFile, outFile: null })
+  const s = fixtureIndex(path.join(tmpRoot, 'not-installed'), snapFile)
   push('快照兜底：source = snapshot', s.source, 'snapshot')
   push('快照兜底：可用时优先用 authoritative', s.index.authoritative.weapons, ['快照剑'])
   ok('快照兜底：角色清单仍并入 data/gi 文件名', s.index.authoritative.characters.includes('快照角色'))
@@ -98,13 +98,13 @@ try {
   /* ---------- 4. 快照里只有合并清单（没有 authoritative）时也认 ---------- */
   const flatFile = path.join(tmpRoot, 'flat.json')
   writeJson(flatFile, { weapons: ['扁平剑'], characters: [], artifacts: [] })
-  const f = buildIndex({ backend: path.join(tmpRoot, 'not-installed'), snapshot: flatFile, outFile: null })
+  const f = fixtureIndex(path.join(tmpRoot, 'not-installed'), flatFile)
   push('快照兜底：没有 authoritative 时退化为顶层数组', f.index.authoritative.weapons, ['扁平剑'])
 
   /* ---------- 5. 后端与快照都没有 → 明确报错 ---------- */
   let msg = ''
   try {
-    buildIndex({ backend: path.join(tmpRoot, 'not-installed'), snapshot: path.join(tmpRoot, 'missing.json'), outFile: null })
+    fixtureIndex(path.join(tmpRoot, 'not-installed'), path.join(tmpRoot, 'missing.json'))
   } catch (err) {
     msg = String(err?.message ?? err)
   }
@@ -114,7 +114,7 @@ try {
   /* ---------- 6. Hesperides 有 index.json 但没有 artifact records → 不抛错 ---------- */
   const bare = path.join(tmpRoot, 'bare')
   writeJson(path.join(bare, 'data', 'index.json'), { games: { gi: { sources: { nanoka: { pages: {} } } } } })
-  const b = buildIndex({ backend: bare, outFile: null })
+  const b = fixtureIndex(bare)
   push('Hesperides：没有 artifact records 时套装清单为空', b.artifactFiles, 0)
   ok('Hesperides：没有 artifact records 时套装清单为空（权威）', b.index.authoritative.artifacts.length === 0)
 } finally {

@@ -55,9 +55,10 @@ const HESPERIDES_SUB = path.join('tool', 'Hesperides', 'Hesperides')
  *   META_ATLAS_BACKEND（直接指后端根）> META_ATLAS_DIR（插件根）
  *   > 工作区同级的 ../Atlas-Plugin > META_BOT_ROOT/plugins/Atlas-Plugin > 文档默认路径
  */
-function backendCandidates (explicit) {
+function backendCandidates (explicit, discover = true) {
   const roots = []
   if (explicit) roots.push(path.resolve(explicit))
+  if (!discover) return roots
   if (process.env.META_ATLAS_BACKEND) roots.push(path.resolve(process.env.META_ATLAS_BACKEND))
   const pluginRoots = [process.env.META_ATLAS_DIR, path.join(root, '..', 'Atlas-Plugin')]
   if (process.env.META_BOT_ROOT) pluginRoots.push(path.join(process.env.META_BOT_ROOT, 'plugins', 'Atlas-Plugin'))
@@ -79,8 +80,8 @@ function backendKind (dir) {
 }
 
 /** 找到第一个可用后端 { kind, dir }；都找不到返回 null */
-function resolveBackend (explicit) {
-  for (const dir of backendCandidates(explicit)) {
+function resolveBackend (explicit, discover = true) {
+  for (const dir of backendCandidates(explicit, discover)) {
     const kind = backendKind(dir)
     if (kind) return { kind, dir }
   }
@@ -388,7 +389,8 @@ function readRefNamesFromData () {
  * 构建索引对象并（可选）落盘 —— 供 scripts/editor.mjs 保存角色后自动重建复用。
  *
  * @param {object} [opts]
- * @param {string} [opts.backend] 图鉴后端目录（默认 DEFAULT_BACKEND）
+ * @param {string} [opts.backend] 图鉴后端目录
+ * @param {boolean} [opts.discover=true] 为 false 时只检查显式传入的后端根目录
  * @param {string} [opts.outFile] 输出文件（默认 data/_index.json；传 null 只返回不写盘）
  * @returns {{index: object, outFile: string|null, weapons: number, characters: number, artifacts: number,
  *            authoritative: {weapons: number, characters: number, artifacts: number},
@@ -397,7 +399,7 @@ function readRefNamesFromData () {
  *            artifactFiles: number, badFiles: string[], added: object, fromFiles: number, wrote: boolean}}
  */
 export function buildIndex (opts = {}) {
-  const resolved = resolveBackend(opts.backend)
+  const resolved = resolveBackend(opts.backend, opts.discover)
   const out = opts.outFile === undefined ? outFile : opts.outFile
   let source
   let map
@@ -409,7 +411,7 @@ export function buildIndex (opts = {}) {
   } else {
     const snapshot = readSnapshot(opts.snapshot ?? out)
     if (!snapshot) {
-      throw new Error(`找不到图鉴后端（Hesperides 的 data/index.json），也没有可用的索引快照。试过：${backendCandidates(opts.backend).join('；')}\n提示：在 Atlas-Plugin 执行「#图鉴初始化」生成 Hesperides 产物（<Atlas>/tool/Hesperides/Hesperides/data），或把后端目录作为第一个参数传入。`)
+      throw new Error(`找不到图鉴后端（Hesperides 的 data/index.json），也没有可用的索引快照。试过：${backendCandidates(opts.backend, opts.discover).join('；')}\n提示：在 Atlas-Plugin 执行「#图鉴初始化」生成 Hesperides 产物（<Atlas>/tool/Hesperides/Hesperides/data），或把后端目录作为第一个参数传入。`)
     }
     source = 'snapshot'
     map = { weapons: snapshot.weapons, characters: snapshot.characters }

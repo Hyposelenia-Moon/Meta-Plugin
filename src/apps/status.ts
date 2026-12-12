@@ -165,14 +165,12 @@ export class MetaStatus extends plugin {
   /** `#meta状态` — 缓存时间、条数、头像缓存与版本信息 */
   async handleStatus (e: YunzaiEvent): Promise<boolean> {
     if (await moduleGateReply('status', e)) return true
-    const data = this.buildData((e as unknown as { isMaster?: boolean }).isMaster === true)
+    const master = (e as unknown as { isMaster?: boolean }).isMaster === true
+    const data = this.buildData(master)
 
     if (!data.hasData) {
       await e.reply(
-        '[Meta] 还没有本地数据。\n' +
-        '· 主人执行 #榜单刷新 立即拉取\n' +
-        '· 直接查询（#DPS / #危战）也会自动拉取\n' +
-        `· 若拉取失败，检查配置里的 proxy（当前：${data.proxyConfigured ? (data.proxy || '已配置') : '未设置（直连）'}${data.proxyAuth ? '（含认证，凭据不显示）' : ''}）`
+        (master ? '[Meta] 还没有本地数据，请执行 #榜单刷新。' : '[Meta] 暂时没有榜单数据，请稍后再查。')
       )
       return true
     }

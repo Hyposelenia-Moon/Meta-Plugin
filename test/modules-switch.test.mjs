@@ -35,8 +35,8 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
     !C.MODULE_KEYS.includes('teamDamage') && C.MODULE_LABELS.teamDamage === undefined)
   ok('默认：全部开启', C.MODULE_KEYS.every(k => C.defaultModules[k] === true))
   ok('每个模块都有中文名', C.MODULE_KEYS.every(k => typeof C.MODULE_LABELS[k] === 'string' && C.MODULE_LABELS[k].length > 0))
-  ok('关闭提示里带配置键（可自助开启）',
-    C.moduleOffText('video').includes('modules.video') && C.moduleOffText('video').includes(C.MODULE_LABELS.video))
+  ok('普通群友只看模块名，主人能定位设置',
+    !C.moduleOffText('video').includes('modules.') && C.moduleOffText('video', true).includes('modules.video') && C.moduleOffText('video').includes(C.MODULE_LABELS.video))
 }
 
 // ---------- ② 关闭判定来自配置文件（含部分覆盖） ----------
@@ -82,8 +82,8 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
       C.isModuleEnabled('rank') === false && C.isQueryNetworkEnabled() === false && C.isModuleEnabled('raidTiers') === true)
     fs.writeFileSync(file, 'modules:\n  rank: true\nnetworkEnabled: true\n', 'utf8')
     ok('③ 模块开 + 联网开', C.isModuleEnabled('rank') === true && C.isQueryNetworkEnabled() === true)
-    ok('③ 联网关闭的文案写明"只管辖查询类远程访问"',
-      C.QUERY_NETWORK_OFF_HINT.includes('networkEnabled=false') && C.QUERY_NETWORK_OFF_HINT.includes('只管辖查询类远程访问'))
+    ok('③ 离线文案说明数据范围，不暴露设置键',
+      C.QUERY_NETWORK_OFF_HINT.includes('已保存的资料') && !C.QUERY_NETWORK_OFF_HINT.includes('networkEnabled'))
   } finally {
     if (old === undefined) delete process.env.META_CONFIG_FILE
     else process.env.META_CONFIG_FILE = old
@@ -105,7 +105,7 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
 
     fs.writeFileSync(file, 'modules:\n  grade: false\n', 'utf8')
     ok('④ 模块被关闭 → 闸门拦截', (await moduleGateReply('grade', e)) === true)
-    ok('④ 回了一条带模块名的提示', replies.length === 1 && replies[0].includes('练度') && replies[0].includes('modules.grade'))
+    ok('④ 普通用户的练度提示隐藏设置键', replies.length === 1 && replies[0].includes('练度') && !replies[0].includes('modules.'))
 
     replies.length = 0
     fs.writeFileSync(file, 'modules:\n  grade: true\n', 'utf8')

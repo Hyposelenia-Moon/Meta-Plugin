@@ -10,6 +10,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+
+process.env.TZ = 'Asia/Shanghai'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -17,7 +19,7 @@ const files = fs.readdirSync(here).filter(f => f.endsWith('.test.mjs')).sort()
 
 if (!files.length) {
   console.log('没有找到任何 *.test.mjs')
-  process.exit(0)
+  process.exit(1)
 }
 
 /** 取「报错尾巴」：从最后一条失败标记起往后 8 行，压成一行 */

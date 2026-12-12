@@ -26,7 +26,7 @@ export function moduleOff (key: ModuleKey): boolean {
 export async function moduleGateReply (key: ModuleKey, e: YunzaiEvent): Promise<boolean> {
   if (isModuleEnabled(key)) return false
   try {
-    await e.reply(moduleOffText(key))
+    await e.reply(moduleOffText(key, (e as unknown as { isMaster?: boolean }).isMaster === true))
   } catch (err) {
     logger?.warn?.(`[Meta] 模块关闭提示发送失败（${key}）：${(err as Error)?.message || err}`)
   }

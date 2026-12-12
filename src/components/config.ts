@@ -218,9 +218,9 @@ export function disabledModules (): ModuleKey[] {
 }
 
 /** 模块被关闭时给用户的统一文案（非接管类命令用） */
-export function moduleOffText (key: ModuleKey): string {
-  return `[Meta] 「${MODULE_LABELS[key]}」已在配置中关闭（modules.${key}）；`
-    + '管理员可在 config/config.yaml 或锅巴面板里开启'
+export function moduleOffText (key: ModuleKey, master = false): string {
+  return `[Meta] 「${MODULE_LABELS[key]}」暂未开启`
+      + (master ? `，可在设置中开启 modules.${key}` : '')
 }
 
 /**
@@ -234,7 +234,7 @@ export function isQueryNetworkEnabled (): boolean {
 
 /** 查询联网关闭时的统一文案（与 `isQueryNetworkEnabled` 配套，替代各处自写措辞） */
 export const QUERY_NETWORK_OFF_HINT =
-  '业务查询联网已关闭（networkEnabled=false，该开关只管辖查询类远程访问）'
+  '当前仅查询已保存的资料，暂不联网更新'
 
 /**
  * 榜单缓存 TTL（分钟）

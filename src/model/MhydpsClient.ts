@@ -72,7 +72,7 @@ const MAX_REDIRECT = 3
 /** 业务查询联网开关：关闭时所有远程入口抛错（不返回空数据）；只管辖查询类访问，不是全局禁令 */
 function assertNetwork (): void {
   if (!isQueryNetworkEnabled()) {
-    throw new Error(`${QUERY_NETWORK_OFF_HINT}；榜单数据需要在配置里开启 networkEnabled`)
+    throw new Error(QUERY_NETWORK_OFF_HINT)
   }
 }
 

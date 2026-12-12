@@ -161,7 +161,7 @@ const fixture = (name) => JSON.parse(fs.readFileSync(path.join(pluginRoot, 'test
   } catch (err) {
     msg = String(err?.message || err)
   }
-  ok('联网关闭时 fetchJson 抛清晰错误', msg.includes('业务查询联网已关闭') && msg.includes('networkEnabled=false'))
+  ok('联网关闭时 fetchJson 抛清晰错误', msg.includes('暂不联网更新') && !msg.includes('networkEnabled'))
 
   // 头像下载：关闭时静默跳过（不抛错、不计数）
   const stats = await AS.ensureAvatars(['10000046', '10000002'])
