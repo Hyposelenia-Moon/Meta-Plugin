@@ -25,7 +25,7 @@
       "v2": {
         "weapons": [
           {
-            "label": "辅助",
+            "label": null,
             "tier": null,
             "sep": " > ",
             "items": [
