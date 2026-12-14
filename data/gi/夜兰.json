@@ -24,6 +24,10 @@
             "sep": " > ",
             "items": [
               {
+                "name": "若水",
+                "ref": "weapon:若水"
+              },
+              {
                 "name": "西风猎弓",
                 "ref": "weapon:西风猎弓"
               },
