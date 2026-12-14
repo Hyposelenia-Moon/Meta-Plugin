@@ -384,10 +384,22 @@ function v2TalentRows (rows, opts = {}) {
   return out
 }
 
-/** v2.panels[] → 毕业面板行（键值对把 `k：v` 放进 item，让显示层合并同组；说明行按 `/` 拆条） */
+/**
+ * v2.panels[] → 毕业面板行（键值对把 `k：v` 放进 item，让显示层合并同组；说明行按 `/` 拆条）
+ *
+ * 段末备注行（`{kind:'note'}`）**单独攒到末尾**、带上 `kind:'note'`：
+ * 不识别它时会被当普通说明行，按数据顺序插进面板格里（`注：xxx` 还会被拆成「注 | xxx」两格）。
+ * 仓库口径是「备注在段落末尾」（`docs/数据-文档结构.md`），面板也一样。
+ */
 function v2PanelRows (rows) {
   const out = []
+  const notes = []
   for (const row of Array.isArray(rows) ? rows : []) {
+    if (String(row?.kind ?? '').trim() === 'note') {
+      const noteText = String(row?.text ?? '').trim()
+      if (noteText) notes.push({ label: '', ref: '', kind: 'note', items: [rankItem(noteText)] })
+      continue
+    }
     const key = String(row?.k ?? '').trim()
     if (key) {
       const value = String(row?.v ?? '').trim()
@@ -402,7 +414,7 @@ function v2PanelRows (rows) {
       items: splitTop(text, ' / ').map(part => rankItem(part, ''))
     })
   }
-  return out
+  return [...out, ...notes]
 }
 
 /** v2.constellations[] → 命座行（index 供图标解析；`top` 来自顶层 topConstellations） */

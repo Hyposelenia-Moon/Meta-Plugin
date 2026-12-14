@@ -34,8 +34,23 @@
                 "ref": "weapon:银昼"
               },
               {
+                "name": "悬黎千钧",
+                "ref": "weapon:悬黎千钧"
+              },
+              {
                 "name": "最初的大魔术",
                 "ref": "weapon:最初的大魔术"
+              }
+            ]
+          },
+          {
+            "label": null,
+            "tier": 2,
+            "sep": " > ",
+            "items": [
+              {
+                "name": "冬极白星",
+                "ref": "weapon:冬极白星"
               },
               {
                 "name": "天空之翼",
@@ -230,11 +245,15 @@
           {
             "kind": "optional",
             "label": "可选",
-            "sep": " > ",
+            "sep": " / ",
             "sets": [
               {
                 "name": "昔日宗室之仪",
                 "ref": "artifact:昔日宗室之仪"
+              },
+              {
+                "name": "炉火融炼之心",
+                "ref": "artifact:炉火融炼之心"
               }
             ]
           }
@@ -291,6 +310,10 @@
             "label": null,
             "k": "暴击伤害",
             "v": "220%"
+          },
+          {
+            "kind": "note",
+            "text": "注：充能根据队伍决定"
           }
         ],
         "constellations": [

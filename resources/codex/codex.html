@@ -518,8 +518,11 @@
 /* 候选槽分隔 `/`：比主成员的 `+` 更紧（2026-10-18 用户定）——负外边距抵掉 flex gap，视觉上贴一起 */
 .codex-team-altsep { margin: 0 -3px; font-size: 16px; color: var(--mx-sub, #cfe0ee); opacity: .75; }
 .codex-team-name { font-size: 20px; color: var(--mx-text, #dbe6f2); margin-right: 4px; }
-.codex-stat-k { flex: 0 0 auto; font-size: 22px; font-weight: 700; color: var(--gold); }
+    .codex-stat-k { flex: 0 0 auto; font-size: 22px; font-weight: 700; color: var(--gold); }
     .codex-stat-v { flex: 1 1 auto; min-width: 0; margin-left: auto; text-align: right; font-size: 26px; font-weight: 700; color: var(--text); word-break: break-word; }
+    /* 段末备注行（kind:'note'）：整行一条，跨满网格、左对齐、弱化字号（与网页版 .row-note 同口径） */
+    .codex-stats > .codex-stat-note { grid-column: 1 / -1; justify-content: flex-start; }
+    .codex-stat-note .codex-stat-v { margin-left: 0; text-align: left; font-size: 22px; font-weight: 400; color: var(--muted-2); font-style: italic; }
     /* 页脚用卡片承载（2026-10-16）：与 `.mx-section` 同款——miao 底片 + 单层黑底 + 圆角/阴影，
        左右与其它卡片对齐（-10px 抵消 `.page-inner` 内边距）。 */
     .page-inner > .mx-footer {
@@ -611,6 +614,10 @@
                auto-fit/minmax 让浏览器按可用宽度决定每行几格，既不浪费横向空间，也不会把长数值挤断。 -->
           <div class="codex-stats">
             {{each section.rows row}}
+            <!-- 段末备注行（kind:'note'）：整行一条备注，不分「属性 / 数值」两格 -->
+            {{if row.kind === 'note'}}
+            <div class="codex-stat codex-stat-note">{{each row.items item}}<span class="codex-stat-v">{{item.text}}</span>{{/each}}</div>
+            {{else}}
             <!-- 2026-10-17 复审修复 #10：面板行带方向标签（辅助 / 输出）时必须先出这一行再平铺，
                  否则「辅助：暴击率 70%」和「输出：暴击率 90%」会变成两行一模一样的 `暴击率`。 -->
             {{if row.label}}<div class="codex-stat-group">{{row.label}}</div>{{/if}}
@@ -620,7 +627,7 @@
               <span class="codex-stat-k">{{item.k}}</span>
               <span class="codex-stat-v">{{item.v || item.text}}</span>
             </div>
-            {{/each}}{{/each}}
+            {{/each}}{{/if}}{{/each}}
           </div>
 
           {{else if section.teams.length > 0}}

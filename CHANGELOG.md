@@ -6,6 +6,13 @@
 
 约定：**中等及以上的代码改动**（新增或改变用户可见行为、接口、数据结构、套件数）必须在同一轮升 `package.json` 的 `version`，并在本文件顶部加一节；只改注释、错别字或纯文档时不动版本号。
 
+## 0.2.9
+
+- 修复编辑器「毕业面板参考」模块：点「＋ 备注（注：）」后，备注行会被当成普通面板行再渲染一次，多出一行填不进东西的空白面板行（属性下拉 + 数值框）。`renderPanels` 的 `rowList` 回调现在跳过 `kind: 'note'` 行——备注本来就由 `pNoteHtml` 单独渲染。
+- 修复面板段备注行排序：段末备注行（`kind: 'note'`）现在固定排在段末、单独成行，不再按数据顺序插进面板格中间，也不再被 `splitStatCell` 拆成「注 ｜ 正文」两格。`v2-sections.mjs` 的 `v2PanelRows`、`build-html.mjs` 的面板行构建与 `guide-display.mjs` 的 `normalizePanelRows` 统一处理；攻略页 `codex.html` 增加备注行分支与 `.codex-stat-note` 样式。
+- `scripts/display-selftest.mjs` 增加 3 条面板备注断言（排到最后、带 `kind: note`、只写备注也能渲染）。
+- `scripts/editor-selftest.mjs` 增加 6 条面板备注断言（不重复画面板行、不影响属性下拉与备注输入框数量、行标题不错位），已用反例确认去掉修复会红。
+
 ## 0.2.8
 
 - 补齐专武数据：`data/gi/_signature.json` 增加 `安娜丝塔夏 → 银昼`、`达妮卡 → 春潮`，攻略页武器段会把这两把标红。

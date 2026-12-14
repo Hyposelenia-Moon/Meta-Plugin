@@ -634,7 +634,15 @@ export function characterSections (data) {
     // （文档行 `暴击率：70%+` 与 `辅助向：暴击率70% / 暴伤220%` 形状一样），
     // 键值对统一成「label 留空 + `k：v` 进 item」，同组 ≤3 条才能在共享归一里合并成一行。
     if (title === '面板' && (data?.v2?.panels ?? []).length) {
+      const notes = []
       const panelRows = (data.v2.panels ?? []).map(r => {
+        // 段末备注行（`{kind:'note'}`）：单独攒到末尾、带 `kind:'note'`；
+        // 不识别它会被当普通说明行按数据顺序插进面板格（`注：xxx` 还会被拆成「注 | xxx」两格）
+        if (String(r?.kind ?? '').trim() === 'note') {
+          const noteText = String(r?.text ?? '').trim()
+          if (noteText) notes.push({ label: '', ref: '', kind: 'note', items: [{ text: displayText(noteText), sepAfter: '' }] })
+          return null
+        }
         const key = String(r?.k ?? '').trim()
         if (key) {
           const value = String(r?.v ?? '').trim()
@@ -650,7 +658,7 @@ export function characterSections (data) {
           items: parts.map((p, i) => ({ text: displayText(p), sepAfter: '' }))
         }
       }).filter(Boolean)
-      return { title, badge, type: 'stats', kind, rows: panelRows }
+      return { title, badge, type: 'stats', kind, rows: [...panelRows, ...notes] }
     }
     const rows = linesToModelRows(lines, title === '武器' ? weaponHints : [], title === '天赋' ? crownHint : null, title === '天赋' ? levelHints : null,
       title === '圣遗物' ? (data?.v2?.artifacts ?? []) : [],

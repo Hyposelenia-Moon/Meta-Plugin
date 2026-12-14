@@ -1671,6 +1671,15 @@ function renderTalents () {
 function renderPanels () {
   var s = state.model.v2
   var body = rowList('v2.panels', s.panels, function (row, i, p, rowId) {
+    /*
+     * 段末备注行（`{kind:'note', text}`）**不在这里渲染**：它在下方 `pNoteHtml` 里单独出输入框。
+     * 不跳过会让备注行落进普通面板行分支，画出一个「属性下拉 + 数值」的空面板行
+     * —— 用户点「＋ 备注」后多出来一行填不进东西的面板行，就是这个。
+     *
+     * ⚠ 必须 `return ''` 而不是从列表里剔除：行的下标 `i` 是原数组下标，
+     *   剔除会让 `data-path` / 上移下移 / 删除全部错位。
+     */
+    if (row.kind === 'note') return ''
     // 「说明行」还是「属性 + 数值」：判据见 panelRowIsText —— 关键是**刚加出来的空行
     // 直接就是两控件**（新增行没按新格式激活，用户报过）
     var isText = panelRowIsText(row)

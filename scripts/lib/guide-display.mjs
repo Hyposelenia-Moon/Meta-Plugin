@@ -1120,7 +1120,10 @@ export function normalizePanelRows (rows) {
   const groups = new Map()
   const order = []
   let carriedLabel = ''
+  // 段末备注行（`kind:'note'`）：单独走、放在最后，不参与「按标签分组 + ≤3 条合并」
+  const noteRows = []
   for (const row of rows ?? []) {
+    if (String(row?.kind ?? '').trim() === 'note') { noteRows.push(row); continue }
     const own = String(row?.label ?? '')
     if (own) carriedLabel = own          // 带标签的行 → 刷新「当前 build」
     const key = own || carriedLabel      // 空标签行 → 跟随当前 build（前面没有标签时仍是 ''）
@@ -1175,6 +1178,14 @@ export function normalizePanelRows (rows) {
     }
     // >3 条维持分行（保持可读性）
     for (const row of kept) out.push({ ...row, label: displayText(row.label ?? key ?? '') })
+  }
+  // 段末备注行：原样接在最后（不合并、不带标签），文本照数据里的样子渲染
+  for (const row of noteRows) {
+    const items = (row.items ?? [])
+      .map(it => ({ ...it, text: displayText(String(it?.text ?? '').trim()) }))
+      .filter(it => String(it.text ?? '').trim())
+    if (!items.length) continue
+    out.push({ ...row, label: '', items })
   }
   return out
 }

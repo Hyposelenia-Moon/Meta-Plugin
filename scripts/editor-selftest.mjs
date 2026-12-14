@@ -470,6 +470,20 @@ push('配队：候选拆分', fn('memberCandidates')('迪奥娜 / 阿罗夏'), [
   push('面板：切回说明行后按说明行渲染', ctx.__editor.panelRowIsText(m3.v2.panels[0]), true)
   fn('handleAction')('panel-to-text', 'v2.panels.0', undefined, null)
   push('面板：再切回结构化', [m3.v2.panels[0].k, m3.v2.panels[0].v], ['暴击率', '70%'])
+
+  // ⑦ 段末备注行（用户报告：点「＋ 备注（注：）」后多出一行填不进东西的面板行）
+  //    `{kind:'note', text}` 只在下方 pNoteHtml 出输入框，**不得**再被当成面板行渲染
+  const m4 = ctx.__editor.internals.normalizeData(mkData({ panels: [{ k: '攻击力', v: '2600' }] }))
+  api.setModelForTest(m4)
+  fn('handleAction')('add-note', 'v2.panels', undefined, null)
+  push('面板备注：加出一条 note 行', [m4.v2.panels.length, m4.v2.panels[1].kind], [2, 'note'])
+  const html4 = ctx.__editor.internals.renderPanelsHtml()
+  push('面板备注：不会多画出一个面板行', (html4.match(/class="mv panel-line"/g) || []).length, 1)
+  push('面板备注：不会多出一个属性下拉', (html4.match(/data-panel-attr=/g) || []).length, 1)
+  push('面板备注：备注输入框仍有一个', (html4.match(/data-path="v2\.panels\.\d+\.text"/g) || []).length, 1)
+  push('面板备注：备注行的输入框绑到原下标', /data-path="v2\.panels\.1\.text"/.test(html4), true)
+  push('面板备注：不会给备注行画「行 N」标题',
+    [...html4.matchAll(/<span class="box-title">([^<]*)<\/span>/g)].map(x => x[1]), ['行 1'])
 }
 
 /* 5f. 武器行「放得下几把」（用户定稿 2026-09-21）：**同级上限 4 把**，名字短就放得下 4 把、
