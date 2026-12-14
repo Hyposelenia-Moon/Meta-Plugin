@@ -9,8 +9,14 @@
     {
       "id": "default",
       "name": "默认",
-      "role": "dps",
+      "role": "support",
       "match": {},
+      "weights": {
+        "artifact": 0,
+        "panel": 45,
+        "weapon": 25,
+        "talent": 25
+      },
       "meta": {
         "建议等级": "60级突破",
         "定位": "精通拐/减抗辅"
@@ -25,15 +31,11 @@
               {
                 "name": "讨龙英杰谭",
                 "ref": "weapon:讨龙英杰谭"
-              },
-              {
-                "name": "其他辅助武器",
-                "ref": "weapon:其他辅助武器"
               }
             ]
           },
           {
-            "label": "月耀队",
+            "label": "精通队",
             "tier": null,
             "sep": " > ",
             "items": [
@@ -226,7 +228,8 @@
             "text": ""
           }
         ]
-      }
+      },
+      "topConstellations": []
     }
   ]
 }

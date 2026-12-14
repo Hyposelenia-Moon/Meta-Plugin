@@ -9,17 +9,17 @@
     {
       "id": "dps",
       "name": "输出",
-      "role": "dps",
+      "role": "support",
       "match": {
         "names": [
           "输出"
         ]
       },
       "weights": {
-        "artifact": 30,
-        "panel": 30,
-        "weapon": 20,
-        "talent": 20
+        "artifact": 0,
+        "panel": 45,
+        "weapon": 25,
+        "talent": 25
       },
       "meta": {
         "建议等级": "90级",
@@ -195,7 +195,8 @@
             "text": "自由选择"
           }
         ]
-      }
+      },
+      "topConstellations": []
     },
     {
       "id": "support",
@@ -363,7 +364,8 @@
             "text": "自由选择"
           }
         ]
-      }
+      },
+      "topConstellations": []
     }
   ]
 }

@@ -484,6 +484,23 @@ push('配队：候选拆分', fn('memberCandidates')('迪奥娜 / 阿罗夏'), [
   push('面板备注：备注行的输入框绑到原下标', /data-path="v2\.panels\.1\.text"/.test(html4), true)
   push('面板备注：不会给备注行画「行 N」标题',
     [...html4.matchAll(/<span class="box-title">([^<]*)<\/span>/g)].map(x => x[1]), ['行 1'])
+
+  // ⑧ 删除备注行按钮（用户要求：残留的旧备注行要有入口删掉，不能只能清空文本）
+  push('面板备注：备注输入框旁有「删除备注」按钮', /data-act="del-note" data-path="v2\.panels" data-i="1"/.test(html4), true)
+  fn('handleAction')('del-note', 'v2.panels', 1, null)
+  push('面板备注：删除后原位放墓碑（不缩短数组，下标仍对齐）',
+    [m4.v2.panels.length, m4.v2.panels[1]?.__deleted], [2, true])
+  const html5 = ctx.__editor.internals.renderPanelsHtml()
+  push('面板备注：删除后不再出现该备注输入框', /data-path="v2\.panels\.1\.text"/.test(html5), false)
+  push('面板备注：删除后「＋ 备注」按钮回来', /data-act="add-note"[^>]*data-path="v2\.panels"/.test(html5), true)
+  push('面板备注：删除后落盘提交墓碑（服务端 normalizeV2 丢弃）',
+    JSON.stringify(fn('toJson')().v2.panels), JSON.stringify([{ k: '攻击力', v: '2600' }, { __deleted: true }]))
+  // 参考：天赋段的备注行同样有删除按钮（走 renderFormHtml 的整表单输出）
+  const m5 = ctx.__editor.internals.normalizeData(mkData({ talents: [] }))
+  api.setModelForTest(m5)
+  fn('handleAction')('add-note', 'v2.talents', undefined, null)
+  const html6 = ctx.__editor.internals.renderFormHtml()
+  push('天赋备注：同样渲染「删除备注」按钮', /data-act="del-note" data-path="v2\.talents"/.test(html6), true)
 }
 
 /* 5f. 武器行「放得下几把」（用户定稿 2026-09-21）：**同级上限 4 把**，名字短就放得下 4 把、

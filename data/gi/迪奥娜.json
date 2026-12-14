@@ -9,8 +9,14 @@
     {
       "id": "default",
       "name": "默认",
-      "role": "dps",
+      "role": "support",
       "match": {},
+      "weights": {
+        "artifact": 0,
+        "panel": 45,
+        "weapon": 25,
+        "talent": 25
+      },
       "meta": {
         "建议等级": "80级",
         "定位": "精通奶辅"
@@ -157,7 +163,8 @@
             "text": ""
           }
         ]
-      }
+      },
+      "topConstellations": []
     }
   ]
 }

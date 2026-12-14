@@ -1660,8 +1660,9 @@ function renderTalents () {
   // 段末备注行（`注：…`）：天赋也能写备注，**标记「无需填写」时同样可以**（在正文最后一行之后渲染）
   var tNotes = asArray(s.talents).map(function (r, i) { return { r: r, i: i } }).filter(function (e) { return e.r && e.r.kind === 'note' })
   var tNoteHtml = tNotes.map(function (e) {
-    return '<div class="field"><span>备注（注：）</span>' +
+    return '<div class="field note-row"><span>备注（注：）</span>' +
       '<input type="text" data-path="v2.talents.' + e.i + '.text" value="' + esc(e.r.text) + '" placeholder="该段末尾的一行「注：…」，多条用「；」分隔">' +
+      actBtn('del-note', 'v2.talents', '删除备注', 'btn mini', '删掉这一行备注（保存后消失）', e.i) +
       '<div class="muted" style="font-size:12px">渲染在该段正文最后一行之后；不填就没有这一行</div></div>'
   }).join('')
   var tAddNote = tNotes.length ? '' : actBtn('add-note', 'v2.talents', '＋ 备注（注：）', 'btn mini')
@@ -1726,8 +1727,9 @@ function renderPanels () {
   // 段末备注行（`注：…`）：面板同样可以写备注（标记「无需填写」时也可以）
   var pNotes = asArray(s.panels).map(function (r, i) { return { r: r, i: i } }).filter(function (e) { return e.r && e.r.kind === 'note' })
   var pNoteHtml = pNotes.map(function (e) {
-    return '<div class="field"><span>备注（注：）</span>' +
+    return '<div class="field note-row"><span>备注（注：）</span>' +
       '<input type="text" data-path="v2.panels.' + e.i + '.text" value="' + esc(e.r.text) + '" placeholder="该段末尾的一行「注：…」，多条用「；」分隔">' +
+      actBtn('del-note', 'v2.panels', '删除备注', 'btn mini', '删掉这一行备注（保存后消失）', e.i) +
       '<div class="muted" style="font-size:12px">渲染在该段正文最后一行之后；不填就没有这一行</div></div>'
   }).join('')
   var pAddNote = pNotes.length ? '' : actBtn('add-note', 'v2.panels', '＋ 备注（注：）', 'btn mini')
@@ -3432,6 +3434,11 @@ function handleAction (act, path, i, el) {
   } else if (act === 'add-note') {
     // 段末备注行：`{kind:'note', text}` 追加到该段数组末尾（天赋 / 面板用）
     target.push({ kind: 'note', text: '' })
+  } else if (act === 'del-note') {
+    // 删除备注行：与「删除行」同一套墓碑协议 —— 原位放 `{__deleted:true}`，
+    // 保存时服务端 mergeRows 透传、normalizeV2 丢掉；且位置不动，其余行下标始终对齐。
+    // 备注行在界面上不占 `rowList` 的行，所以不能走 del-row 的下标（那是面板行的下标）。
+    if (target[i] && target[i].kind === 'note') target[i] = { __deleted: true }
   } else if (act === 'toggle-top') {
     // 命座「强烈推荐」：改**顶层数组** `topConstellations`（不是 v2 行内 —— 行内过不了 diagnose）
     var topIdx = constellationIndex(getPath(model, path) && getPath(model, path).name)

@@ -9,8 +9,14 @@
     {
       "id": "default",
       "name": "默认",
-      "role": "support",
+      "role": "dps",
       "match": {},
+      "weights": {
+        "artifact": 45,
+        "panel": 0,
+        "weapon": 25,
+        "talent": 25
+      },
       "meta": {
         "建议等级": "90级",
         "定位": "月感电后台副C/辅助",
@@ -239,7 +245,8 @@
           }
         ]
       },
-      "highlight": "100级提升：约 5%"
+      "highlight": "100级提升：约 5%",
+      "topConstellations": []
     }
   ]
 }

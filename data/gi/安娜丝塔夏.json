@@ -9,11 +9,11 @@
     {
       "id": "default",
       "name": "输出",
-      "role": "support",
+      "role": "dps",
       "match": {},
       "weights": {
-        "artifact": 0,
-        "panel": 45,
+        "artifact": 45,
+        "panel": 0,
         "weapon": 25,
         "talent": 25
       },
@@ -152,6 +152,15 @@
             "label": null,
             "k": "暴击伤害",
             "v": "220%"
+          },
+          {
+            "label": null,
+            "k": "元素充能效率",
+            "v": "120%"
+          },
+          {
+            "kind": "note",
+            "text": "注：专武无需堆充能"
           }
         ],
         "constellations": [
@@ -312,8 +321,13 @@
             "v": "220%"
           },
           {
+            "label": null,
+            "k": "元素充能效率",
+            "v": "180%"
+          },
+          {
             "kind": "note",
-            "text": "注：充能根据队伍决定"
+            "text": "注：充能根据队伍而定"
           }
         ],
         "constellations": [

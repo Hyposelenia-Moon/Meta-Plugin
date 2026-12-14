@@ -9,11 +9,11 @@
     {
       "id": "default",
       "name": "默认",
-      "role": "dps",
+      "role": "support",
       "match": {},
       "weights": {
-        "artifact": 45,
-        "panel": 0,
+        "artifact": 0,
+        "panel": 45,
         "weapon": 25,
         "talent": 25
       },
