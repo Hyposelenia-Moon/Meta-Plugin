@@ -120,12 +120,19 @@ export class MetaCodex extends plugin {
       ? presets.filter((preset, index) => preset.id === requested || preset.name === requested || String(index + 1) === requested)
       : presets.length === 1 ? presets : []
     if (hits.length !== 1) {
-      await e.reply([
-        requested ? `[Meta] ${name} ${hits.length > 1 ? '预设匹配不唯一' : `没有「${requested}」预设`}` : `[Meta] ${name} 有多个攻略预设，请指定预设`,
-        `用法：#${name}攻略 <预设>`,
-        `可选预设：${presets.map(preset => `${preset.name}（${preset.id}）`).join('、') || '暂无'}`,
-        ...presets.map(preset => `#${name}攻略 ${preset.name}`)
-      ].join('\n'))
+      // 没有指定预设时给普通用户看的话术：先说是谁，再列可直接发送的命令
+      // 指定了预设却没命中（不唯一/不存在）时保留原有诊断信息，不在此处改动
+      await e.reply(requested
+        ? [
+            `[Meta] ${name} ${hits.length > 1 ? '预设匹配不唯一' : `没有「${requested}」预设`}`,
+            `用法：#${name}攻略 <预设>`,
+            `可选预设：${presets.map(preset => `${preset.name}（${preset.id}）`).join('、') || '暂无'}`,
+            ...presets.map(preset => `#${name}攻略 ${preset.name}`)
+          ].join('\n')
+        : [
+            `[Meta] ${name}`,
+            ...presets.map(preset => `#${name}攻略 ${preset.name}`)
+          ].join('\n'))
       return true
     }
     const guide = selectGuidePreset(source, hits[0])

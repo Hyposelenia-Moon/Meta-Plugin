@@ -93,8 +93,9 @@ const query = async msg => {
 try {
   let reply = await query('#芙宁娜攻略')
   assert.equal(reply.page, null)
-  assert.match(reply.text, /多个攻略预设/)
-  assert.match(reply.text, /#芙宁娜攻略 辅助/)
+  // 多预设未指定时给普通用户看的话术：角色名 + 可直接发送的命令，不带内部预设 id / <预设> 占位符
+  assert.equal(reply.text, '[Meta] 芙宁娜\n#芙宁娜攻略 输出\n#芙宁娜攻略 辅助')
+  assert.doesNotMatch(reply.text, /dps|support|preset-|<预设>/)
   reply = await query('#芙芙攻略 辅助')
   assert.ok(reply.page)
   assert.ok(reply.page.notes.includes('预设：辅助'))
