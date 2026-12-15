@@ -6,7 +6,7 @@
  *
  * - `#meta`      常用指令 + 数据与维护 + 进阶入口（4 组）
  * - `#攻略帮助`  角色攻略 + 练度与配装 + 收录（3 组）
- * - `#DPS帮助`   伤害 + 榜单与配装（2 组）
+ * - `#DPS帮助`   配队排行 + 危战 + 队伍伤害（3 组）
  *
  * 每项**只有 title / desc 两个字段**；门禁在 `test/dps-help-config.test.mjs`：
  * 主菜单说明 ≤24 字、分菜单 ≤30 字、分组标题非空且 ≤8 字、每组 ≤8 条、标题唯一且以 `#` 开头。
@@ -33,7 +33,8 @@ const metaDamage = {
   list: [
     { title: '#DPS 胡桃', desc: '该角色各金档最高伤害队伍' },
     { title: '#危战 矮灵 n7', desc: '危战成绩：须指定 n7 速通档或 n6 险胜档' },
-    { title: '#DPS', desc: '全库各金档最高伤害队伍' }
+    { title: '#DPS', desc: '全库各金档最高伤害队伍' },
+    { title: '#队伍伤害', desc: '队伍伤害计算站（打开网页算整队伤害）' }
   ]
 }
 
@@ -123,11 +124,19 @@ const dpsRaid = {
   ]
 }
 
+const dpsTeam = {
+  group: '队伍伤害',
+  cols: 2,
+  list: [
+    { title: '#队伍伤害', desc: '打开网页算整队伤害（不在群内计算）' }
+  ]
+}
+
 export const dpsCfg = {
   title: '#DPS帮助',
-  subTitle: '配队排行 · 危战'
+  subTitle: '配队排行 · 危战 · 队伍伤害'
 }
-export const dpsList = [dpsBoard, dpsRaid]
+export const dpsList = [dpsBoard, dpsRaid, dpsTeam]
 
 /** 三个页面的统一入口（apps/help.ts 按 `page` 取用） */
 export const helpPages = {

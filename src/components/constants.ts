@@ -280,6 +280,7 @@ export const STAT_KEY_CN: Record<string, string> = {
  * |---|---|---|
  * | 视频名次 | `#DPS … 视频N` / `#危战 … n6\|n7 视频N`（**后缀式**） | 原 `#视频` / `#危战视频`（已废除） |
  * | 危战分档 | `#危战 <筛选> n6\|n7` | `#危战`（已废除） |
+ * | 队伍伤害 | `#队伍伤害`（只回计算站链接） | 原 `#队伍伤害<N> 胡桃 行秋 …`（模拟已移除） |
  * | 插件状态 | `#meta状态` | `#meta状态` |
  * | 数据刷新（仅主人） | `#榜单刷新` | 合并旧刷新命令 |
  * | 帮助 | `#DPS帮助`（保留，与 `#DPS` 同族） | 不变 |
@@ -316,6 +317,14 @@ export const RULES = {
   /** `#危战 <筛选>`（没写档位 → app 回"请选档"提示；裸 `#危战` 不在此列，留给 miao） */
   raidTiersPrompt: /^#危战\s+([\s\S]+)$/,
   /**
+   * `#队伍伤害` —— **只认裸命令**，回复队伍伤害计算站的链接
+   *
+   * 2026-12-15 用户定：旧的 `#队伍伤害<N> 胡桃 行秋 夜兰 钟离 [暴击+20 …]` 整队伤害模拟已随
+   * `src/modules/teamDamage.ts` 一并移除（2026-11-29），现在这个入口只负责把使用者引到
+   * `https://cs.gensri.wiki/`。**带参数不认领**（旧写法照旧落到别的插件），避免"看起来算了其实没算"。
+   */
+  teamDamage: /^#队伍伤害$/,
+  /**
    * `#练度查询 胡桃 [面板图N]` —— 攻略目标 × 当前配装
    *
    * 使用已绑定的米游社账号。
@@ -346,7 +355,7 @@ export type RuleKey = keyof typeof RULES
 export function matchCommand (msg: string): { key: RuleKey, match: RegExpMatchArray } | null {
   const text = String(msg ?? '')
   const order: RuleKey[] = [
-    'raidTiers', 'admin', 'help', 'status', 'grade', 'raidTiersPrompt', 'rank'
+    'raidTiers', 'admin', 'help', 'status', 'teamDamage', 'grade', 'raidTiersPrompt', 'rank'
   ]
   for (const key of order) {
     const match = text.match(RULES[key])
@@ -379,6 +388,7 @@ export interface CommandMeta {
 export const COMMANDS: ReadonlyArray<CommandMeta> = [
   { key: 'rank', rules: ['rank'], name: 'MetaDPS', dsc: '#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N]（不带参数=各金档最高伤害；12金/9-12金=该金数前 10；总榜=全库按伤害；加 `视频N` 取该名次的视频）', permission: 'all', priorityOffset: 0 },
   { key: 'raidTiers', rules: ['raidTiers', 'raidTiersPrompt'], name: 'Meta危战档位', dsc: '#危战 [版本/首领/角色] n6|n7 [视频N] — 幽境危战分档（n7 ≤70s 速通档 / n6 险胜档）', permission: 'all', priorityOffset: -5 },
+  { key: 'teamDamage', rules: ['teamDamage'], name: 'Meta队伍伤害', dsc: '#队伍伤害 — 队伍伤害计算站（cs.gensri.wiki）', permission: 'all', priorityOffset: -5 },
   { key: 'grade', rules: ['grade'], name: 'Meta练度提升指南', dsc: '#练度查询 胡桃 — 查看练度与提升建议，使用已绑定的米游社账号，无需输入 UID', permission: 'all', priorityOffset: -5 },
   { key: 'status', rules: ['status'], name: 'Meta状态', dsc: '#meta状态', permission: 'all', priorityOffset: -10 },
   { key: 'help', rules: ['help'], name: 'Meta帮助', dsc: '#DPS帮助', permission: 'all', priorityOffset: -10 },

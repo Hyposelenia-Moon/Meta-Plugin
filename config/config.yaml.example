@@ -18,6 +18,7 @@ modules:
   help: true
   rank: true
   raidTiers: true
+  teamDamage: true
   grade: true
   video: true
   status: true

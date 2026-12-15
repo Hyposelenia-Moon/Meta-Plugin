@@ -19,6 +19,7 @@ modules:
   help: ${meta_module_help}
   rank: ${meta_module_rank}
   raidTiers: ${meta_module_raidTiers}
+  teamDamage: ${meta_module_teamDamage}
   grade: ${meta_module_grade}
   video: ${meta_module_video}
   status: ${meta_module_status}

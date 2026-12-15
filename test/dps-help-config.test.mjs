@@ -60,12 +60,12 @@ for (const name of pageNames) {
   const combined = all.map(i => `${i.title} ${i.desc}`)
   const need = ['#胡桃攻略', '#练度查询 胡桃', '#DPS 胡桃', '#危战',
     '#DPS', '视频1', '视频3',
-    '#攻略状态', '#meta状态', '#榜单刷新']
+    '#攻略状态', '#meta状态', '#榜单刷新', '#队伍伤害']
   push('三页并集覆盖全部入口', need.filter(k => !combined.some(t => t.includes(k))), [])
   ok('已移除的攻略写法没被写回帮助页',
     !combined.some(t => t.includes('#攻略 胡桃') || t.includes('#攻略 武器')))
-  // 2026-11-29：队伍伤害整体移除，帮助页不得再有该入口
-  push('已移除的队伍伤害没被写回帮助页', combined.filter(t => t.includes('#队伍伤害')), [])
+  // 2026-12-15：队伍伤害以「只回计算站链接」的裸命令回归，帮助页应有该入口（且只讲裸命令）
+  ok('帮助页收录 #队伍伤害，且只讲裸命令', combined.some(t => t.startsWith('#队伍伤害 ')))
   // 2026-10-15 用户定：帮助页不放"需开发者处理"的内容（配置键 / 文件名 / 改配置说明）
   const devish = JSON.stringify(mod.helpPages)
     .match(/teamDamageAxes|boss-alias|\.json|\.yaml|\.ts\b|\.js\b|改配置|配置项|modules\.|序号轴/g) || []

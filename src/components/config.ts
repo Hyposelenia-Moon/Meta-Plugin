@@ -26,7 +26,7 @@ import { MAX_PAGE_SIZE } from './constants.js'
  */
 export const MODULE_KEYS = [
   'codex', 'help', 'rank', 'raidTiers',
-  'grade', 'video', 'status', 'admin'
+  'teamDamage', 'grade', 'video', 'status', 'admin'
 ] as const
 
 export type ModuleKey = (typeof MODULE_KEYS)[number]
@@ -37,6 +37,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   help: '帮助页',
   rank: 'DPS 排行',
   raidTiers: '危战分档',
+  teamDamage: '队伍伤害',
   grade: '练度提升指南',
   video: '视频名次',
   status: '状态页',

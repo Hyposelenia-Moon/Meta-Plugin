@@ -21,6 +21,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 | 帮助（两小一大） | `Meta攻略帮助`（-100000） | `#meta`（总）/ `#攻略帮助`（=`#攻略`/`#攻略说明`）/ `#DPS帮助` | 三条规则同一 handler；图失败回落同源文本 |
 | DPS（含角色档位视图） | `MetaDPS`（8000+0） | `#DPS [角色] [金数\|总榜] [标签] [主C] [绿玩] [页N]`（**`#` 必填**，不再接受 `榜` 后缀） | 2026-10-15 合并原 `#胡桃dps`；2026-10-17 重定分档；**2026-10-27**：裸 `#DPS` = 全库各金档（每档 6/5/4 条）；`总榜` = 平铺总榜；`12金` / `9-12金` = 该金数平铺前 10；`#DPS 胡桃` 仍为角色档位，`胡桃 12金` 改平铺前 10；裸词 `dps` 不再认领；**2026-12-05** 起每行金数下多一行 `角N/武N`（见下「金数拆分」） |
 | 危战分档 | `Meta危战档位`（8000-5） | `#危战 <版本/首领/角色> n6\|n7` | n6/n7 **剥离**，档位必填；裸 `#危战` 是 miao 的命令，不认领；单档最多列 **10** 条，页头**不渲染副标题行**；排序 **金数升序 → 同金数耗时升序**（2026-10-17，n7/n6 同口径） |
+| 队伍伤害 | `Meta队伍伤害`（8000-5） | `#队伍伤害`（**只认裸命令**） | 2026-11-29 随伤害模拟整体移除；**2026-12-15 回归**但只回 `https://cs.gensri.wiki/`，不计算；带参数的旧写法（`#队伍伤害2 胡桃 …`）仍不认领 |
 | 练度提升指南 | `Meta练度提升指南`（8000-5） | `#练度查询 胡桃` / `#练度查询 芙宁娜 辅助` | 使用已绑定的米游社账号，无需输入 UID。未绑定时先发送 `#扫码登录`。按 miao 激活规则匹配攻略预设 |
 | 视频名次（**后缀式**） | 随 `rank` / `raidTiers`（无独立 app） | `#DPS 刻晴 48金视频1` / `#危战 矮灵 n7 视频3` | 原 `#视频` / `#危战视频` 前缀式与 `video` app **已废除**（用户 2026-10-15 定）；「视频名次」模块开关保留，在后缀分发处拦截 |
 | 状态 | `Meta状态`（8000-10） | `#meta状态` | 含联网开关、头像缓存与「上次补图」结果 |
@@ -139,7 +140,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 9. **锅巴模板替换必须用回调** — `template.replace(re, () => String(value))`：直接传字符串会把值里的 `$&` / `$1` 当替换语法（`src/guoba/index.ts`）。
 10. **编辑器静默陷阱** — 事件委托必须 `closest('[data-act]')` 往上找（行尾图标是内联 SVG，`e.target` 常是 `<path>`）；保存失败（`res` 为 `null`）时**先返回**，否则会清掉未落盘草稿；`git diff --cached` 必须带 `-z`（默认 `quotePath` 会把中文路径转义，逐行比较会把自己人判成"范围外"而阻止提交）；改过共享层**必须重启编辑器进程**（长驻进程会缓存旧模块）。
 11. **框架截图契约** — `runtime.render(plugin, path, data, cfg)` 的 `retType` 属于**第 4 参**；本版 `puppeteer.screenshot` 返回**图片消息段**（不是 base64），拿到段要直接 `e.reply` 发送；只有当框架已经自己发图（返回 `true`）或我们确实拿到图时才 `return true`，否则一律 `false` 交同源文本回退。
-12. **两层开关正交** — 配置里两组开关各管一段，**不得互相替代**：`modules.*`（**功能层**，8 个模块，默认全开：关闭时命令不响应）｜`networkEnabled`（**查询联网层**，见第 8 条）。模块开关的接入方式：非接管类在 handler 首行 `if (await moduleGateReply('<key>', e)) return true`；接管类（攻略 / 帮助）在 `accept` 与 handler 两处都判 `moduleOff('<key>')` 并返回 `false`（**框架的 `accept` 只影响认领，不会跳过本插件自己的 rule**，只改一处会变成"不认领却照样吃掉消息"）。新增命令模块必须同轮登记 `MODULE_KEYS` / `MODULE_LABELS` 与 [docs/功能与命令.md](./docs/功能与命令.md) 的开关表。
+12. **两层开关正交** — 配置里两组开关各管一段，**不得互相替代**：`modules.*`（**功能层**，9 个模块，默认全开：关闭时命令不响应）｜`networkEnabled`（**查询联网层**，见第 8 条）。模块开关的接入方式：非接管类在 handler 首行 `if (await moduleGateReply('<key>', e)) return true`；接管类（攻略 / 帮助）在 `accept` 与 handler 两处都判 `moduleOff('<key>')` 并返回 `false`（**框架的 `accept` 只影响认领，不会跳过本插件自己的 rule**，只改一处会变成"不认领却照样吃掉消息"）。新增命令模块必须同轮登记 `MODULE_KEYS` / `MODULE_LABELS` 与 [docs/功能与命令.md](./docs/功能与命令.md) 的开关表。
 
 13. **练度评分口径** — 查询先解析角色（标准名 → Atlas 正式别名门面 → miao 别名 → 唯一包含），再读 miao 面板当前规则选择预设；手动指定优先，其次预设规则精确名/正则、规则标题方向、属性权重；歧义不猜，提示指定预设。`schema:3` 的 `presets` 各自独立保存 `meta/v2/freeModules/topConstellations/match/weights`（`weights` 为旧字段，评分权重按 `role` 写死）；选中后投影再提取目标，禁止混用其它预设。
     权重由预设定位写死（`src/modules/guidePresets.ts` 的 `PRESET_WEIGHTS`，预设自带的 `weights` 字段不再参与计分）：输出 `artifact:45,panel:0,weapon:25,talent:25,level:5`，辅助 `artifact:0,panel:45,weapon:25,talent:25,level:5`；权重 0 的维度只作参考。缺目标不计分、关键玩家数据缺失待评；证据与建议必须采用相同判定。miao 圣遗物评分及规则标题仍取当前激活规则。`gradeBuild()` 必须带 `preset`（旧三维路径已删除，缺 `preset` 直接抛错）。武器目标优先读预设 `v2.weapons`：`tier` 1/2/3 或"推荐/可选/过渡"等档位词直接分桶，方向/流派词（输出/辅助/循环…）统一进推荐桶，不得整段丢弃；参考项套装当前值只显示成型 4 件套（无 4 件套才显示 2+2）。
@@ -162,7 +163,7 @@ pnpm build && pnpm test     # 66 套，不发真实网络请求。跳过不等�
 - **行为级契约套件**（用假对象/真实构建器驱动编译产物，不查源码正则）：
   `miao-artis-contract`（`Artis` 实例形状、`sets` 件数）、
   `grade-guide-targets`（`kind` 分桶、组合候选、建议口径）、
-  `modules-switch`（模块开关的默认值、深合并、闸门拦截与放行、非接管类 app 的接线（5 个））、
+  `modules-switch`（模块开关的默认值、深合并、闸门拦截与放行、非接管类 app 的接线（6 个））、
   `render-fallback`（`retType` 第 4 参、图片消息段返回、失败一律回退）。
 - 维护者区自检（不在 `pnpm test` 内）：`node scripts/editor-selftest.mjs`（258/258）、`display-selftest.mjs`、`display-audit.mjs`、`audit-guide-html.mjs`。`node scripts/scan-portrait-padding.mjs` 是**按需**跑的白边扫描（生成 `out/portrait-padding.json`，攻略页立绘据此跳过白边图；图库变动后重跑）。
 - 细节与固定验收集见 [docs/测试.md](./docs/测试.md) 与 [docs/改动传播清单.md](./docs/改动传播清单.md)。

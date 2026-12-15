@@ -24,15 +24,16 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
 {
   /*
    * 2026-10-17：阿卡莎全部功能移除 —— 模块键由 10 个减为 9 个（`build` 练度榜随之删除）。
+   * 2026-11-29：队伍伤害模拟移除 —— 减为 8 个。
+   * 2026-12-15：`teamDamage` 以「只回计算站链接」回归 —— 回到 9 个。
    */
-  ok('模块键 8 个且含全部命令模块',
-    C.MODULE_KEYS.length === 8 &&
-    ['codex', 'help', 'rank', 'raidTiers', 'grade', 'video', 'status', 'admin']
+  ok('模块键 9 个且含全部命令模块',
+    C.MODULE_KEYS.length === 9 &&
+    ['codex', 'help', 'rank', 'raidTiers', 'teamDamage', 'grade', 'video', 'status', 'admin']
       .every(k => C.MODULE_KEYS.includes(k)))
-  ok('已删除的模块键不再出现（build / akashaBuild / teamDamage）',
+  ok('已删除的模块键不再出现（build / akashaBuild）',
     !C.MODULE_KEYS.includes('build') && !C.MODULE_KEYS.includes('akashaBuild') &&
-    C.MODULE_LABELS.build === undefined && C.MODULE_LABELS.akashaBuild === undefined &&
-    !C.MODULE_KEYS.includes('teamDamage') && C.MODULE_LABELS.teamDamage === undefined)
+    C.MODULE_LABELS.build === undefined && C.MODULE_LABELS.akashaBuild === undefined)
   ok('默认：全部开启', C.MODULE_KEYS.every(k => C.defaultModules[k] === true))
   ok('每个模块都有中文名', C.MODULE_KEYS.every(k => typeof C.MODULE_LABELS[k] === 'string' && C.MODULE_LABELS[k].length > 0))
   ok('普通群友只看模块名，主人能定位设置',
@@ -123,7 +124,7 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
 {
   const files = fs.readdirSync(path.join(pluginRoot, 'src', 'apps')).filter(f => f.endsWith('.ts'))
   const gateCallers = files.filter(f => readText(path.join(pluginRoot, 'src', 'apps', f)).includes('moduleGateReply('))
-  ok('⑤ 非接管类 5 个 app 都接了闸门（build 随阿卡莎、teamDamage 随队伍伤害一并删除）', gateCallers.length === 5, gateCallers.join(','))
+  ok('⑤ 非接管类 6 个 app 都接了闸门（build 随阿卡莎；teamDamage 2026-12-15 回归后同样接闸门）', gateCallers.length === 6, gateCallers.join(','))
   /*
    * 2026-10-15 用户定：视频名次改成后缀式、原 `#视频` / `#危战视频` 前缀式废除（video app 已删除），
    * 于是「榜单视频」模块开关的拦截点搬到榜单/危战两个 app 的后缀分发处

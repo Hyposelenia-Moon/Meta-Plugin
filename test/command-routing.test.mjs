@@ -85,7 +85,8 @@ check('同一批命令带 # 后都能认领',
   matchCommand('#榜单刷新')?.key === 'admin' &&
   matchCommand('#DPS帮助')?.key === 'help' &&
   isHelpCommand('#攻略') && isMetaHelpCommand('#meta') && isCodexCommand('#胡桃攻略'))
-check('已移除的 #队伍伤害 不再被任何入口认领（2026-11-29）',
+check('`#队伍伤害` 只认裸命令：裸命令归 teamDamage、旧带参数写法仍不认领',
+  matchCommand('#队伍伤害')?.key === 'teamDamage' &&
   matchCommand('#队伍伤害 胡桃 行秋 夜兰 钟离') === null &&
   matchCommand('#队伍伤害2 胡桃 行秋 夜兰 钟离') === null)
 

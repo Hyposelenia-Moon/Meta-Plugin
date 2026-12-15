@@ -32,11 +32,15 @@ const PV = await import(pathToFileURL(path.join(libDir, 'components', 'pluginVer
  * `status` / `admin`（榜单刷新）
  *
  * ⚠ `video` app 已删除（用户 2026-10-15 定：视频名次改成后缀式、原前缀式废除）。
+ * ⚠ `teamDamage`（2026-12-15 回归，只回 `https://cs.gensri.wiki/`）不属 `#DPS…` 命令族，
+ *   **只做结构门禁**，不参与下面的规则覆盖统计。
  */
 const APPS = ['rank', 'raidTiers', 'status', 'admin']
+/** 结构门禁覆盖的 app（= 命令族 app + 只有结构要求的独立 app） */
+const STRUCTURE_APPS = [...APPS, 'teamDamage']
 
 // ---------- 1. 每个 app 的结构与元数据 ----------
-for (const name of APPS) {
+for (const name of STRUCTURE_APPS) {
   const srcFile = path.join(pluginRoot, 'src', 'apps', `${name}.ts`)
   const libFile = path.join(libDir, 'apps', `${name}.js`)
   ok(`${name}: 源码与产物都在`, fs.existsSync(srcFile) && fs.existsSync(libFile))
@@ -65,10 +69,10 @@ for (const name of APPS) {
   })
   ok('本组 4 个 app 共认领 5 条规则（raidTiers 认领 raidTiers + raidTiersPrompt）', covered.length === 5)
   push('覆盖的规则键不重复', covered.filter((k, i) => covered.indexOf(k) !== i), [])
-  // 其余规则各有归属：grade 在练度 app 里、help 在帮助页、raidTiers 在危战 app
+  // 其余规则各有归属：teamDamage 在自己的 app 里、help 在帮助页、raidTiers 在危战 app
   // （2026-10-17：阿卡莎全部功能移除，`build` 与 `akashaBuild` 两条规则都已摘除）
-  // （2026-11-29：队伍伤害整体移除，`teamDamage` 规则不再存在）
-  const otherApps = ['raidTiers', 'grade']
+  // （2026-11-29：队伍伤害模拟整体移除；2026-12-15：`teamDamage` 以「只回计算站链接」回归，见 apps/teamDamage.ts）
+  const otherApps = ['raidTiers', 'grade', 'teamDamage']
   const otherCovered = otherApps.flatMap(name =>
     [...readText(path.join(pluginRoot, 'src', 'apps', `${name}.ts`)).matchAll(/reg:\s*RULES\.(\w+)/g)].map(m => m[1]))
   const allRules = Object.keys(C.RULES)
@@ -113,6 +117,16 @@ for (const name of APPS) {
     ok(`${name}: 首个导出仍是插件类（可另有辅助导出）`, /^export class \w+ extends plugin/m.test(src))
   }
   ok('codex 的抢占优先级未被 #DPS app 影响（常量未变）', C.PREEMPT_PRIORITY === -100000)
+}
+
+// ---------- 6. `#队伍伤害`：只回链接、走模块闸门（2026-12-15） ----------
+{
+  const src = readText(path.join(pluginRoot, 'src', 'apps', 'teamDamage.ts'))
+  ok('teamDamage: 回复的是计算站链接常量', /TEAM_DAMAGE_SITE\s*=\s*'https:\/\/cs\.gensri\.wiki\/'/.test(src))
+  ok('teamDamage: 直接回链接（不再算伤害）', /e\.reply\(TEAM_DAMAGE_SITE\)/.test(src))
+  ok('teamDamage: 接模块闸门', src.includes("moduleGateReply('teamDamage'"))
+  ok('teamDamage: 不引任何计算内核（注释里提到旧路径是允许的）', !/import[^\n]*modules\/teamDamage/.test(src))
+  ok('teamDamage: 只认裸命令（规则来自 RULES）', String(C.RULES.teamDamage) === String(/^#队伍伤害$/))
 }
 
 const bad = report()

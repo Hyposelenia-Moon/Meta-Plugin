@@ -85,7 +85,7 @@ const submitted = {
   ...Object.fromEntries(Object.entries(defaultConfig.modules).map(([key, value]) => [`module_${key}`, value]))
 }
 
-check('模块开关数量为 8', Object.keys(defaultConfig.modules).length === 8)
+check('模块开关数量为 9', Object.keys(defaultConfig.modules).length === 9)
 check('模块开关默认值：全部开启',
   Object.values(defaultConfig.modules).every(v => v === true))
 
@@ -108,8 +108,8 @@ check('写入可被 YAML 解析', (() => {
 const written = YAML.parse(writtenText)
 check('写入值正确', written.priority === 7000 && written.renderScale === 2 && written.dpsAvatarEnabled === false)
 check('代理值正确', written.proxy === 'http://proxy.example:8080')
-check('模块开关写成嵌套的 modules（8 键、全部开启）',
-  Object.keys(written.modules || {}).length === 8 &&
+check('模块开关写成嵌套的 modules（9 键、全部开启）',
+  Object.keys(written.modules || {}).length === 9 &&
   Object.values(written.modules || {}).every(v => v === true),
   JSON.stringify(written.modules))
 

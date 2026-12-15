@@ -84,6 +84,7 @@ const snap = JSON.parse(fs.readFileSync(fixture, 'utf8'))
  *   2026-10-16 追加：`#配装 胡桃 [名次]` 并入 `#练度榜 <角色> [名次]`（用户选"直接删除、不做别名"）。
  *   2026-10-17 追加：**阿卡莎全部功能移除** → `#练度榜` 整条命令删除，本节由 9 条正则减为 8 条。
  *   2026-11-29 追加：**队伍伤害整体移除** → `#队伍伤害<N>` 删除，本节由 8 条正则减为 7 条。
+ *   2026-12-15 追加：`#队伍伤害` 以「只回 `https://cs.gensri.wiki/`」的裸命令回归，本节回到 8 条。
  *   因此本节不再对照快照，而是断言**新表的形态**（旧名一条都不许复活）。
  */
 {
@@ -93,6 +94,8 @@ const snap = JSON.parse(fs.readFileSync(fixture, 'utf8'))
     // 2026-10-17 复审修复：档位必须是独立词（`视频6` / `金:16` 的末位不再被当档位）
     raidTiers: /^#危战\s+([\s\S]*?)\s*(?:(?<=\s|^)(?:n|N)?([67])(?:档)?)(?!\d)(?:\s*视频\s*(\d+))?\s*$/,
     raidTiersPrompt: /^#危战\s+([\s\S]+)$/,
+    // 2026-12-15：只认裸命令（带参数不接，避免让人以为"算了其实没算"）
+    teamDamage: /^#队伍伤害$/,
     grade: /^#练度查询(?:\s+([\s\S]+))?$/,
     status: /^#meta状态$/,
     admin: /^#榜单刷新$/,
@@ -103,13 +106,14 @@ const snap = JSON.parse(fs.readFileSync(fixture, 'utf8'))
     if (!rule) { bad.push(`RULES.${key}: 缺失`); continue }
     if (String(rule) !== String(expected)) bad.push(`RULES.${key}: 期望 ${String(expected)}，实际 ${String(rule)}`)
   }
-  push('新命令正则与既定口径逐字一致（7 条）', bad, [])
+  push('新命令正则与既定口径逐字一致（8 条）', bad, [])
   push('视频前缀式规则已删除（没有 RULES.video / RULES.raidVideo）',
     ['video', 'raidVideo'].filter(k => C.RULES?.[k] !== undefined), [])
-  push('已移除的旧规则不再存在（akashaBuild / build / teamDamage）',
-    ['akashaBuild', 'build', 'teamDamage'].filter(k => C.RULES?.[k] !== undefined), [])
+  push('已移除的旧规则不再存在（akashaBuild / build）',
+    ['akashaBuild', 'build'].filter(k => C.RULES?.[k] !== undefined), [])
 
   // 旧名一条都不许复活（用户："旧写法一律废除"；2026-10-27 起 `#DPS榜` 也进废除清单）
+  // ⚠ 2026-12-15 起裸 `#队伍伤害` 重新是合法入口；带参数的旧写法（`#队伍伤害2 胡桃 …`）仍须匹配不到
   const dead = ['#DPS练度查询', '#DPS状态', '#DPS视频', '#DPS危战视频', '#DPS更新', '#DPS强制更新', '#DPS刷新', '#DPS危战榜', '#胡桃dps', '#DPS榜', '#DPS榜视频', '#视频 3', '#榜视频 3', '#危战视频 3', '#配装 胡桃 3', '#练度榜 胡桃', '#练度榜 胡桃 3', '#队伍伤害 胡桃 行秋 夜兰 钟离', '#队伍伤害2 胡桃 行秋 夜兰 钟离']
   push('旧命令名一个都匹配不到（已废除）', dead.filter(m => C.matchCommand(m) !== null), [])
 
