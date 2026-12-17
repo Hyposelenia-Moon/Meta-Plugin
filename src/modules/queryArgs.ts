@@ -46,6 +46,8 @@ export interface RankArgs {
   tagBare?: string
   cleanOnly: boolean
   mainOnly: boolean
+  /** 用户是否**显式**写了 `主C`（多角色时第一位默认就是主C，显式写没有意义，见 rank.ts 的提示） */
+  mainOnlyExplicit?: boolean
   page: number
   unknown: string[]
   /**
@@ -200,6 +202,8 @@ export function parseRankArgs (text: unknown): RankArgs {
 
     const common = parseCommon(token)
     if (common) {
+      // 记下「主C 是用户自己写的」：多角色时第一位默认就是主C，显式写会在 rank.ts 回提示
+      if (common.mainOnly) args.mainOnlyExplicit = true
       Object.assign(args, common)
       continue
     }

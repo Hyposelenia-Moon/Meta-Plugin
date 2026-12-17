@@ -65,6 +65,18 @@ check('严格：跨角色共用别名 → 记歧义候选、不猜',
   a.chars.length === 0 && a.ambiguous.length === 1 &&
   a.ambiguous[0].keyword === '奇偶' && a.ambiguous[0].candidates.length === 2)
 
+// ---- 主C 后缀（2026-12-17：多角色时第一位默认就是主C，显式写会标记出来用于提示） ----
+a = parseRankArgs('胡桃 主C')
+check('单角色写主C：mainOnly + mainOnlyExplicit', a.mainOnly === true && a.mainOnlyExplicit === true)
+
+a = parseRankArgs('胡桃 行秋')
+check('多角色不写主C：mainOnly 为假（第一位默认按主C处理，见 filterTeams）',
+  a.mainOnly === false && !a.mainOnlyExplicit)
+
+a = parseRankArgs('胡桃 行秋 主C')
+check('多角色写主C：仍标记 mainOnlyExplicit（供 rank 层提示无需后缀）',
+  a.mainOnly === true && a.mainOnlyExplicit === true && a.chars.length === 2)
+
 a = parseRankArgs('胡桃 12金')
 check('“12金” → costMax', a.char === '胡桃' && a.costMax === 12)
 

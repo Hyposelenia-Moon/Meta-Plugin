@@ -263,8 +263,14 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   ok('多角色里任一解析失败 → ok:false + 仍给候选建议',
     multiMissing.ok === false && Array.isArray(multiMissing.suggestions))
 
-  const multiMainC = await RQ.queryRank({ chars: ['胡桃', '行秋'], mainOnly: true }, { downloadAvatars: false })
-  ok('多角色 + 主C：副标题标明首位主C', multiMainC.ok === true && multiMainC.subtitle.includes('（首位主C）'))
+  const multiMainC = await RQ.queryRank({ chars: ['胡桃', '行秋'], mainOnly: true, mainOnlyExplicit: true }, { downloadAvatars: false })
+  ok('多角色：副标题固定标出「首位主C」', multiMainC.ok === true && multiMainC.subtitle.includes('（首位主C'))
+  ok('多角色 + 显式写主C：副标题说明「无需加「主C」」',
+    multiMainC.ok === true && multiMainC.subtitle.includes('无需加「主C」'))
+
+  const multiDefault = await RQ.queryRank({ chars: ['胡桃', '行秋'] }, { downloadAvatars: false })
+  ok('多角色不带主C后缀：副标题同样标「首位主C」',
+    multiDefault.ok === true && multiDefault.subtitle.includes('（首位主C）') && !multiDefault.subtitle.includes('无需加'))
 
   // 2026-11-29：`queryRaid`（#危战 旧列表入口）随 P1 删除，对应断言一并移除
 

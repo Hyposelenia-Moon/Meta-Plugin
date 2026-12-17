@@ -57,6 +57,8 @@ export interface RankQuery extends RankFilters {
   char?: string
   /** 多角色名（`queryArgs.parseRankArgs()` 的产物；为空时用 `char`） */
   chars?: string[]
+  /** 用户是否显式写了 `主C`（多角色时第一位默认就是主C，显式写会被提示"无需后缀"） */
+  mainOnlyExplicit?: boolean
 }
 
 /** 查询选项 */
@@ -194,9 +196,13 @@ export function filterTeams (teams: TeamRecord[] | undefined, q: RankFilters = {
   return (teams || []).filter(team => {
     if (wanted.length) {
       const members = team.members || []
+      /*
+       * 2026-12-17 用户定：**多角色时第一位默认就是主C**（不需要 `主C` 后缀），
+       * 单角色时才看 `mainOnly`（`#DPS 胡桃 主C` = 胡桃必须第一位）。
+       */
+      const firstIsMain = q.mainOnly === true || wanted.length > 1
       for (let i = 0; i < wanted.length; i++) {
-        // 主C 只约束**第一个**角色：`#DPS 胡桃 行秋 主C` = 胡桃当主C + 行秋在队里
-        const pool = q.mainOnly && i === 0 ? members.slice(0, 1) : members
+        const pool = firstIsMain && i === 0 ? members.slice(0, 1) : members
         if (!pool.some(m => memberIs(m.charId, wanted[i]))) return false
       }
     } else if (single) {
@@ -264,7 +270,12 @@ export function filterSummary (q: RankQuery): string {
 function describe (q: RankQuery, character: CharacterRecord | null, characters: CharacterRecord[] = []): string {
   const parts: string[] = []
   if (characters.length > 1) {
-    parts.push(`${characters.map(c => c.name).join(' + ')}${q.mainOnly ? '（首位主C）' : ''}`)
+    /*
+     * 2026-12-17 用户定：多角色时**第一位默认就是主C**，`主C` 后缀没有意义。
+     * 副标题固定标出「首位主C」；用户仍显式写了后缀时补一句，说明不需要再写。
+     */
+    const suffix = q.mainOnlyExplicit ? '（首位主C，无需加「主C」）' : '（首位主C）'
+    parts.push(`${characters.map(c => c.name).join(' + ')}${suffix}`)
   } else if (character) {
     parts.push(`${character.name}${q.mainOnly ? '（主C）' : ''}`)
   }

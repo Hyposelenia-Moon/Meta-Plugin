@@ -47,18 +47,27 @@ check('多角色 AND：玛薇卡 + 行秋（别名队员也算）', hit.length =
 hit = filterTeams(teams, { characters: [findCharacter('胡桃'), findCharacter('玛薇卡')] })
 check('多角色 AND：两人不同队 → 0 条', hit.length === 0, `命中 ${hit.length}`)
 
-hit = filterTeams(teams, { characters: [findCharacter('胡桃'), findCharacter('行秋')], mainOnly: true })
-check('多角色 + 主C：只约束第一个角色（胡桃当主C）', hit.length === 1 && hit[0].id === 't-002', `命中 ${hit.length}`)
+// 2026-12-17 用户定：多角色时**第一位默认就是主C**（无需 `主C` 后缀）
+hit = filterTeams(teams, { characters: [findCharacter('胡桃'), findCharacter('行秋')] })
+check('多角色：第一位默认按主C判定（胡桃在首位）', hit.length === 1 && hit[0].id === 't-002', `命中 ${hit.length}`)
 
-hit = filterTeams(teams, { characters: [findCharacter('行秋'), findCharacter('胡桃')], mainOnly: true })
-check('多角色 + 主C：第一个换成行秋 → 0 条（行秋不是主C）', hit.length === 0, `命中 ${hit.length}`)
+hit = filterTeams(teams, { characters: [findCharacter('行秋'), findCharacter('胡桃')] })
+check('多角色：第一位换成行秋 → 0 条（行秋不能当主C）', hit.length === 0, `命中 ${hit.length}`)
+
+hit = filterTeams(teams, { characters: [findCharacter('玛薇卡'), findCharacter('行秋')], costMax: 8 })
+check('多角色：首位主C + 金数叠加', hit.length === 1 && hit[0].id === 't-006', `命中 ${hit.length}`)
+
+hit = filterTeams(teams, { characters: [findCharacter('胡桃'), findCharacter('行秋')], mainOnly: true })
+check('多角色：显式写 `主C` 结果与默认一致（后缀不影响）', hit.length === 1 && hit[0].id === 't-002', `命中 ${hit.length}`)
 
 hit = filterTeams(teams, { characters: [findCharacter('胡桃')] })
 check('只有一个 characters 时等价单角色筛选', hit.length === 1 && hit[0].id === 't-002', `命中 ${hit.length}`)
 
-// 多角色 + 金数叠加
-hit = filterTeams(teams, { characters: [findCharacter('玛薇卡'), findCharacter('行秋')], costMax: 8 })
-check('多角色 AND 与金数叠加', hit.length === 1 && hit[0].id === 't-006', `命中 ${hit.length}`)
+hit = filterTeams(teams, { characters: [findCharacter('玛薇卡')] })
+check('单角色不带主C：任一位置都算（3 条）', hit.length === 3, `命中 ${hit.length}`)
+
+hit = filterTeams(teams, { characters: [findCharacter('玛薇卡')], mainOnly: true })
+check('单角色带主C：只匹配第一位（3 条都满足）', hit.length === 3, `命中 ${hit.length}`)
 
 // 解析 → 筛选全链路（命令文本直接可查）
 {

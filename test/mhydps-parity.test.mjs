@@ -145,8 +145,9 @@ const strip = (r) => {
    */
   const foldTag = (o) => {
     // 2026-10-27 新增 `all`（总榜模式）：合并前没有该字段，比对时摘掉
-    // 2026-12-17 新增 `chars`（多角色同时筛选）与 `ambiguous`（别名歧义候选，见偏差 B23）
-    const { tagExplicit: _e, tagBare, all: _all, chars: _chars, ambiguous: _amb, ...rest } = o
+    // 2026-12-17 新增 `chars`（多角色同时筛选）、`ambiguous`（别名歧义候选）、
+    //   `mainOnlyExplicit`（主C 是否用户显式写的，多角色时第一位默认就是主C）—— 均见偏差 B23
+    const { tagExplicit: _e, tagBare, all: _all, chars: _chars, ambiguous: _amb, mainOnlyExplicit: _moe, ...rest } = o
     return { ...rest, tag: [rest.tag, tagBare].filter(Boolean).join(' ') }
   }
   /*
