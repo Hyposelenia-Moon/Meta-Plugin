@@ -106,8 +106,14 @@ export class MetaRank extends plugin {
      *      带角色时自动按该角色过滤（`#DPS 胡桃 12金`）。
      *   ③ 什么都不带 → **全库各金档视图**（新增；分档与角色页完全一致）。
      */
+    /*
+     * 2026-12-17 用户定：**多角色同时筛选**（全部命中）。
+     *   多角色时强制走平铺榜单 —— 角色各金档视图只对单个角色有意义
+     *   （`#DPS 胡桃 行秋` = 这两人同在队里的所有配队，按伤害排序）。
+     */
+    const multi = args.chars.length > 1
     const hasCost = args.costMin !== null || args.costMax !== null
-    if (args.all || hasCost) {
+    if (args.all || hasCost || multi) {
       // 金数筛选的“最多 10 条”是硬上限（配置调大也不超过 10）；`总榜` 仍按配置分页
       const pageSize = !args.all && hasCost ? Math.min(FLAT_MAX_ROWS, getPageSize()) : undefined
       return await this.replyRankPage(e, args, pageSize)
@@ -151,7 +157,7 @@ export class MetaRank extends plugin {
    * 分档口径与角色档位视图完全一致（≤4 / 5-8 / … / 29-48 金，每档 6/5/4 条），只是不限定角色。
    */
   private async replyCostTiers (e: YunzaiEvent, args: ReturnType<typeof parseRankArgs>): Promise<boolean> {
-    const { char: _ignoredChar, all: _ignoredAll, ...filters } = args
+    const { char: _ignoredChar, chars: _ignoredChars, all: _ignoredAll, ...filters } = args
     const result = await queryCostTiers(filters, { proxy: getProxy() })
 
     if (!result.ok) {
@@ -180,7 +186,7 @@ export class MetaRank extends plugin {
    * 筛选语义（金数 / 标签 / 主C / 绿玩）与总榜完全一致。
    */
   async replyCharTiers (e: YunzaiEvent, args: ReturnType<typeof parseRankArgs>): Promise<boolean> {
-    const { char: _ignoredChar, ...filters } = args
+    const { char: _ignoredChar, chars: _ignoredChars, ...filters } = args
     const result = await queryCharDps(args.char, filters, { proxy: getProxy() })
 
     if (!result.ok) {

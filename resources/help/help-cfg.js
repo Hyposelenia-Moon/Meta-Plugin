@@ -105,6 +105,7 @@ const dpsBoard = {
   cols: 2,
   list: [
     { title: '#DPS 胡桃', desc: '该角色各金档最高伤害队伍' },
+    { title: '#DPS 胡桃 行秋', desc: '队伍同时含这两人' },
     { title: '#DPS', desc: '全库各金档最高伤害队伍' },
     { title: '#DPS 总榜', desc: '全库按伤害排序、可页N' },
     { title: '#DPS 12金', desc: '≤12 金的前 10 条' },

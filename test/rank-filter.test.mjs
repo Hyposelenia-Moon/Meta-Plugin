@@ -37,6 +37,36 @@ check('“爷”所在记录按旅行者也能筛到', hit.length === 1 && hit[0
 hit = filterTeams(teams, { character: findCharacter('玛薇卡'), mainOnly: true })
 check('主C 限定只匹配第一位（别名同样算命中）', hit.length === 3 && hit.every(t => ['玛薇卡', '火神'].includes(t.members[0].charId)), `命中 ${hit.length}`)
 
+// ---- 多角色同时筛选（2026-12-17：**全部命中**） ----
+hit = filterTeams(teams, { characters: [findCharacter('胡桃'), findCharacter('行秋')] })
+check('多角色 AND：胡桃 + 行秋同在队里', hit.length === 1 && hit[0].id === 't-002', `命中 ${hit.length}`)
+
+hit = filterTeams(teams, { characters: [findCharacter('玛薇卡'), findCharacter('行秋')] })
+check('多角色 AND：玛薇卡 + 行秋（别名队员也算）', hit.length === 1 && hit[0].id === 't-006', `命中 ${hit.length}`)
+
+hit = filterTeams(teams, { characters: [findCharacter('胡桃'), findCharacter('玛薇卡')] })
+check('多角色 AND：两人不同队 → 0 条', hit.length === 0, `命中 ${hit.length}`)
+
+hit = filterTeams(teams, { characters: [findCharacter('胡桃'), findCharacter('行秋')], mainOnly: true })
+check('多角色 + 主C：只约束第一个角色（胡桃当主C）', hit.length === 1 && hit[0].id === 't-002', `命中 ${hit.length}`)
+
+hit = filterTeams(teams, { characters: [findCharacter('行秋'), findCharacter('胡桃')], mainOnly: true })
+check('多角色 + 主C：第一个换成行秋 → 0 条（行秋不是主C）', hit.length === 0, `命中 ${hit.length}`)
+
+hit = filterTeams(teams, { characters: [findCharacter('胡桃')] })
+check('只有一个 characters 时等价单角色筛选', hit.length === 1 && hit[0].id === 't-002', `命中 ${hit.length}`)
+
+// 多角色 + 金数叠加
+hit = filterTeams(teams, { characters: [findCharacter('玛薇卡'), findCharacter('行秋')], costMax: 8 })
+check('多角色 AND 与金数叠加', hit.length === 1 && hit[0].id === 't-006', `命中 ${hit.length}`)
+
+// 解析 → 筛选全链路（命令文本直接可查）
+{
+  const args = parseRankArgs('胡桃 行秋')
+  const fromArgs = filterTeams(teams, { characters: args.chars.map(c => findCharacter(c)) })
+  check('解析结果可直接用于多角色筛选（胡桃 行秋）', fromArgs.length === 1 && fromArgs[0].id === 't-002', `命中 ${fromArgs.length}`)
+}
+
 // ---- 金数筛选 ----
 hit = filterTeams(teams, { costMax: 12 })
 check('costMax 上限筛选', hit.length === 3 && hit.every(t => t.cost <= 12), `命中 ${hit.length}`)

@@ -18,6 +18,30 @@ check('空参数取默认值', a.char === '' && a.page === 1 && a.costMax === nu
 
 a = parseRankArgs('胡桃')
 check('单角色', a.char === '胡桃')
+check('单角色：chars 只有一个（与 char 同值）', a.chars.length === 1 && a.chars[0] === '胡桃')
+
+// ---- 多角色同时筛选（2026-12-17：全部命中；三种写法等价） ----
+a = parseRankArgs('胡桃 行秋')
+check('多角色：空格分隔 → chars 两项', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
+check('多角色：char 仍是第一个（兼容旧调用）', a.char === '胡桃')
+
+a = parseRankArgs('胡桃、行秋')
+check('多角色：顿号分隔', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
+
+a = parseRankArgs('角色:胡桃,行秋')
+check('多角色：显式 `角色:A,B`', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
+
+a = parseRankArgs('角色:胡桃 角色:行秋')
+check('多角色：显式键值写两次会累加', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
+
+a = parseRankArgs('胡桃 桃')
+check('多角色：同一角色的两种写法只留一个', JSON.stringify(a.chars) === JSON.stringify(['胡桃']))
+
+a = parseRankArgs('胡桃 行秋 12金')
+check('多角色 + 金数', JSON.stringify([a.chars, a.costMax]) === JSON.stringify([['胡桃', '行秋'], 12]))
+
+a = parseRankArgs('胡桃 行秋 宏')
+check('多角色之后的裸词仍是标签', JSON.stringify([a.chars, a.tagBare]) === JSON.stringify([['胡桃', '行秋'], '宏']))
 
 a = parseRankArgs('胡桃 12金')
 check('“12金” → costMax', a.char === '胡桃' && a.costMax === 12)

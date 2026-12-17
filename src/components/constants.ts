@@ -386,7 +386,7 @@ export interface CommandMeta {
  * `test/dps-commands.test.mjs` 有一条门禁：**文案里出现的每个命令都必须被该 app 的正则命中**。
  */
 export const COMMANDS: ReadonlyArray<CommandMeta> = [
-  { key: 'rank', rules: ['rank'], name: 'MetaDPS', dsc: '#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N]（不带参数=各金档最高伤害；12金/9-12金=该金数前 10；总榜=全库按伤害；加 `视频N` 取该名次的视频）', permission: 'all', priorityOffset: 0 },
+  { key: 'rank', rules: ['rank'], name: 'MetaDPS', dsc: '#DPS [角色…] [金数|总榜] [标签] [主C] [绿玩] [页N]（不带参数=各金档最高伤害；多个角色=队伍同时含这些人；12金/9-12金=该金数前 10；总榜=全库按伤害；加 `视频N` 取该名次的视频）', permission: 'all', priorityOffset: 0 },
   { key: 'raidTiers', rules: ['raidTiers', 'raidTiersPrompt'], name: 'Meta危战档位', dsc: '#危战 [版本/首领/角色] n6|n7 [视频N] — 幽境危战分档（n7 ≤70s 速通档 / n6 险胜档）', permission: 'all', priorityOffset: -5 },
   { key: 'teamDamage', rules: ['teamDamage'], name: 'Meta队伍伤害', dsc: '#队伍伤害 — 队伍伤害计算站（cs.gensri.wiki）', permission: 'all', priorityOffset: -5 },
   { key: 'grade', rules: ['grade'], name: 'Meta练度提升指南', dsc: '#练度查询 胡桃 — 查看练度与提升建议，使用已绑定的米游社账号，无需输入 UID', permission: 'all', priorityOffset: -5 },

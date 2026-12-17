@@ -129,5 +129,14 @@ for (const name of STRUCTURE_APPS) {
   ok('teamDamage: 只认裸命令（规则来自 RULES）', String(C.RULES.teamDamage) === String(/^#队伍伤害$/))
 }
 
+// ---------- 7. 多角色同时筛选的分发（2026-12-17） ----------
+{
+  const src = readText(path.join(pluginRoot, 'src', 'apps', 'rank.ts'))
+  ok('rank: 识别多角色', /const multi\s*=\s*args\.chars\.length\s*>\s*1/.test(src))
+  ok('rank: 多角色走平铺榜单（与总榜/金数同一入口）', /args\.all\s*\|\|\s*hasCost\s*\|\|\s*multi/.test(src))
+  ok('rank: 角色档位视图仍只接单角色（多角色时不进 replyCharTiers）',
+    /if \(args\.char\) return await this\.replyCharTiers/.test(src))
+}
+
 const bad = report()
 process.exit(bad ? 1 : 0)

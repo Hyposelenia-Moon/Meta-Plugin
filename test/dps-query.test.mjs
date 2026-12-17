@@ -254,6 +254,18 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   ok('离线（无缓存）仍返回结构完整的结果', empty.ok === true && empty.total === 0 && empty.page === 1)
   ok('副标题写明筛选条件', empty.ok === true && empty.subtitle.includes('胡桃'))
 
+  // ---------- 2026-12-17：多角色同时筛选（全部命中） ----------
+  const multi = await RQ.queryRank({ chars: ['胡桃', '行秋'] }, { downloadAvatars: false })
+  ok('多角色查询：结构完整、副标题用 + 连接两人',
+    multi.ok === true && multi.total === 0 && multi.subtitle.includes('胡桃 + 行秋'))
+
+  const multiMissing = await RQ.queryRank({ chars: ['胡桃', '不存在的角色'] }, { downloadAvatars: false })
+  ok('多角色里任一解析失败 → ok:false + 仍给候选建议',
+    multiMissing.ok === false && Array.isArray(multiMissing.suggestions))
+
+  const multiMainC = await RQ.queryRank({ chars: ['胡桃', '行秋'], mainOnly: true }, { downloadAvatars: false })
+  ok('多角色 + 主C：副标题标明首位主C', multiMainC.ok === true && multiMainC.subtitle.includes('（首位主C）'))
+
   // 2026-11-29：`queryRaid`（#危战 旧列表入口）随 P1 删除，对应断言一并移除
 
   const r1 = await RQ.findRankEntry({}, 0)

@@ -29,6 +29,13 @@ export const RANK_SORTS: Record<string, (a: TeamRecord, b: TeamRecord) => number
 export interface RankFilters {
   /** `CharacterIndex` 角色记录（内部会把成员名比对上别名） */
   character?: CharacterRecord | null
+  /**
+   * 多角色同时筛选（2026-12-17 用户定：**全部命中**）
+   *
+   * 每个角色都必须在队伍里；`mainOnly` 只约束**第一个**（`#DPS 胡桃 行秋 主C`
+   * = 胡桃当主C，且行秋也在队里）。为空时退回 `character`。
+   */
+  characters?: CharacterRecord[]
   costMin?: number | null
   costMax?: number | null
   /** 标签包含匹配（不区分大小写），空格分隔的多个标签需全部命中 */
@@ -39,7 +46,7 @@ export interface RankFilters {
   tagBare?: string
   /** 只看绿玩 */
   cleanOnly?: boolean
-  /** 只匹配主 C（阵容第一位） */
+  /** 只匹配主 C（阵容第一位）；多角色时只约束第一个 */
   mainOnly?: boolean
 }
 
@@ -48,6 +55,8 @@ export interface RankQuery extends RankFilters {
   page?: number
   sort?: string
   char?: string
+  /** 多角色名（`queryArgs.parseRankArgs()` 的产物；为空时用 `char`） */
+  chars?: string[]
 }
 
 /** 查询选项 */
@@ -173,14 +182,26 @@ export function resolveTags (
 
 /**
  * 按条件筛选配队
+ *
+ * 多角色（`characters`）为 **AND**：每个角色都要在队伍里；`mainOnly` 只约束第一个角色
+ * （2026-12-17 用户定：`#DPS 胡桃 行秋` = 这两人同在队里）。
  */
 export function filterTeams (teams: TeamRecord[] | undefined, q: RankFilters = {}): TeamRecord[] {
   const tags = resolveTags(teams, q).effective.split(/\s+/).filter(Boolean).map(s => s.toLowerCase())
+  const wanted = (q.characters ?? []).filter(Boolean) as CharacterRecord[]
+  const single = q.character ?? null
 
   return (teams || []).filter(team => {
-    if (q.character) {
+    if (wanted.length) {
+      const members = team.members || []
+      for (let i = 0; i < wanted.length; i++) {
+        // 主C 只约束**第一个**角色：`#DPS 胡桃 行秋 主C` = 胡桃当主C + 行秋在队里
+        const pool = q.mainOnly && i === 0 ? members.slice(0, 1) : members
+        if (!pool.some(m => memberIs(m.charId, wanted[i]))) return false
+      }
+    } else if (single) {
       const members = q.mainOnly ? (team.members || []).slice(0, 1) : (team.members || [])
-      if (!members.some(m => memberIs(m.charId, q.character))) return false
+      if (!members.some(m => memberIs(m.charId, single))) return false
     }
     if (q.cleanOnly && !team.clean) return false
     if (Number.isFinite(q.costMin) && team.cost < (q.costMin as number)) return false
@@ -240,9 +261,13 @@ export function filterSummary (q: RankQuery): string {
 }
 
 /** 查询摘要（页脚与副标题用） */
-function describe (q: RankQuery, character: CharacterRecord | null): string {
+function describe (q: RankQuery, character: CharacterRecord | null, characters: CharacterRecord[] = []): string {
   const parts: string[] = []
-  if (character) parts.push(`${character.name}${q.mainOnly ? '（主C）' : ''}`)
+  if (characters.length > 1) {
+    parts.push(`${characters.map(c => c.name).join(' + ')}${q.mainOnly ? '（首位主C）' : ''}`)
+  } else if (character) {
+    parts.push(`${character.name}${q.mainOnly ? '（主C）' : ''}`)
+  }
   // 逐段顺序与拆分前一致，输出字符串不变（`test/mhydps-parity` 的快照会逐字比对）
   const filters = filterSummary(q)
   if (filters) parts.push(filters)
@@ -253,15 +278,34 @@ function describe (q: RankQuery, character: CharacterRecord | null): string {
 }
 
 /**
+ * 解析多角色（2026-12-17）
+ *
+ * 每个名字都要解析成功；任一失败就按 `resolveChar` 的原样报错（带候选建议）。
+ * 解析结果去重、保序。
+ */
+function resolveCharacters (names: string[]): { ok: true, characters: CharacterRecord[] } | QueryFailure {
+  const characters: CharacterRecord[] = []
+  for (const name of names) {
+    const hit = resolveChar(name)
+    if (!hit.ok) return hit.failure
+    const record = hit.character
+    if (record && !characters.some(c => c.name === record.name)) characters.push(record)
+  }
+  return { ok: true, characters }
+}
+
+/**
  * 查询 DPS
  *
  * @returns 成功 `{ ok: true, total, page, totalPages, rows, … }`；
  *          角色没找到 `{ ok: false, error, suggestions }`
  */
 export async function queryRank (q: RankQuery = {}, opts: QueryOptions = {}): Promise<RankResult | QueryFailure> {
-  const resolved = resolveChar(q.char)
-  if (!resolved.ok) return resolved.failure
-  const character = resolved.character
+  const charNames = q.chars?.length ? q.chars : (q.char ? [q.char] : [])
+  const resolved = resolveCharacters(charNames)
+  if (!resolved.ok) return resolved
+  const characters = resolved.characters
+  const character = characters[0] ?? null
 
   const fresh = await ensureFresh(opts)
   const { teams } = getSnapshot()
@@ -269,7 +313,7 @@ export async function queryRank (q: RankQuery = {}, opts: QueryOptions = {}): Pr
   // 标签先解析（显式原样、裸词核实；筛选与摘要都用同一份 effective）
   const tags = resolveTags(teams, q)
   const query = { ...q, tag: tags.effective }
-  const filtered = filterTeams(teams, { ...query, character })
+  const filtered = filterTeams(teams, { ...query, character, characters })
   const sorted = sortTeams(filtered, opts.sort || q.sort || 'damage')
 
   const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Number(opts.pageSize || getPageSize())))
@@ -291,7 +335,7 @@ export async function queryRank (q: RankQuery = {}, opts: QueryOptions = {}): Pr
     pageSize,
     rows: buildRows(slice, start + 1),
     avatarIds,
-    subtitle: describe({ ...q, sort: opts.sort || q.sort || 'damage' }, character),
+    subtitle: describe({ ...q, sort: opts.sort || q.sort || 'damage' }, character, characters),
     tags,
     stale: info.stale,
     fetchedAt: info.fetchedAt,
@@ -316,16 +360,18 @@ export async function findRankEntry (
     return { ok: false, error: '名次需要是正整数，例如 #DPS 胡桃 48金视频1' }
   }
 
-  const resolved = resolveChar(q.char)
-  if (!resolved.ok) return resolved.failure
-  const character = resolved.character
+  const charNames = q.chars?.length ? q.chars : (q.char ? [q.char] : [])
+  const resolved = resolveCharacters(charNames)
+  if (!resolved.ok) return resolved
+  const characters = resolved.characters
+  const character = characters[0] ?? null
 
   const fresh = await ensureFresh(opts)
   const { teams } = getSnapshot()
   const tags = resolveTags(teams, q)
   const query = { ...q, tag: tags.effective }
   const sorted = sortTeams(
-    filterTeams(teams, { ...query, character }),
+    filterTeams(teams, { ...query, character, characters }),
     opts.sort || q.sort || 'damage'
   )
 
@@ -339,7 +385,7 @@ export async function findRankEntry (
     row: buildRows([sorted[rank - 1]], rank)[0],
     total,
     rank,
-    subtitle: describe({ ...query, sort: opts.sort || q.sort || 'damage' }, character),
+    subtitle: describe({ ...query, sort: opts.sort || q.sort || 'damage' }, character, characters),
     tags,
     stale: info.stale,
     fetchedAt: info.fetchedAt,
