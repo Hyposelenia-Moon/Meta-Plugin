@@ -16,6 +16,7 @@ import { rankText } from '../modules/formatText.js'
 import { respond, suggestLine } from '../modules/respond.js'
 import { resolveCommandArgs } from '../modules/quoteGuard.js'
 import { replyRankVideo } from '../modules/videoLookup.js'
+import { searchCharacters } from '../model/CharacterIndex.js'
 
 // @ts-expect-error 框架文件不在 tsc 解析范围，运行时相对 lib/ 解析（见 components/render.ts 文件头 T1 / T2）
 import plugin from '../../../../lib/plugins/plugin.js'
@@ -98,6 +99,32 @@ export class MetaRank extends plugin {
     }
 
     const args = parseRankArgs(rawText)
+
+    /*
+     * 别名歧义（2026-12-17 用户定：**不猜**，与角色攻略 `matchCharacter()` 同一口径）
+     *
+     * 严格匹配只认标准名/别名全等；万一跨角色共用同一别名（实测 `奇偶` / `manekina` → 奇偶男/奇偶女），
+     * 直接把候选列出来让用户写完整名，不静默取一个。
+     */
+    if (args.ambiguous.length) {
+      const lines = args.ambiguous.map(a => `「${a.keyword}」匹配到多个角色：${a.candidates.join(' / ')}`)
+      await e.reply(`[Meta] ${lines.join('\n')}\n请使用完整角色名重试`)
+      return true
+    }
+
+    /*
+     * 严格匹配后，子串/错字不再被猜成某个角色（用户 2026-12-17 定）。
+     * 第一个词认不出角色、但**能给出相近候选**时明确提示，别静默退回全库榜单
+     * （`#DPS 神里` / `#DPS 桃` 这类输入最常见）。给不出候选的（`#DPS 总伤杯S3.N`）仍走原逻辑。
+     */
+    if (!args.chars.length && args.unknown.length) {
+      const first = args.unknown[0]
+      const suggests = searchCharacters(first, 5).map(c => c.name)
+      if (suggests.length) {
+        await e.reply(`[Meta] 没有找到角色「${first}」\n可能是：${suggests.join(' / ')}\n请使用完整角色名或别名重试`)
+        return true
+      }
+    }
 
     /*
      * 2026-10-27 用户定（命令面拆成三种形态）：

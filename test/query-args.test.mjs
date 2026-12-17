@@ -34,14 +34,36 @@ check('多角色：显式 `角色:A,B`', JSON.stringify(a.chars) === JSON.string
 a = parseRankArgs('角色:胡桃 角色:行秋')
 check('多角色：显式键值写两次会累加', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
 
-a = parseRankArgs('胡桃 桃')
-check('多角色：同一角色的两种写法只留一个', JSON.stringify(a.chars) === JSON.stringify(['胡桃']))
+a = parseRankArgs('胡桃 ht')
+check('多角色：同一角色的两种写法只留一个（标准名 + 精确别名）', JSON.stringify(a.chars) === JSON.stringify(['胡桃']))
 
 a = parseRankArgs('胡桃 行秋 12金')
 check('多角色 + 金数', JSON.stringify([a.chars, a.costMax]) === JSON.stringify([['胡桃', '行秋'], 12]))
 
 a = parseRankArgs('胡桃 行秋 宏')
 check('多角色之后的裸词仍是标签', JSON.stringify([a.chars, a.tagBare]) === JSON.stringify([['胡桃', '行秋'], '宏']))
+
+// ---- 别名严格匹配（2026-12-17 用户定：不许猜） ----
+a = parseRankArgs('火神')
+check('严格：精确别名可用（火神 → 玛薇卡）', a.chars[0] === '火神' && a.ambiguous.length === 0)
+
+a = parseRankArgs('桃')
+check('严格：子串不再猜成角色（桃 ≠ 胡桃）', a.chars.length === 0 && a.unknown.includes('桃'))
+
+a = parseRankArgs('神里')
+check('严格：子串不再猜成角色（神里 ≠ 神里绫华）', a.chars.length === 0 && a.unknown.includes('神里'))
+
+a = parseRankArgs('胡桃 夜')
+check('严格：多角色位同样严格（夜 ≠ 夜兰，落进裸词）', a.chars.length === 1 && a.tagBare === '夜')
+
+a = parseRankArgs('胡桃 岩')
+check('严格：同一角色的包含式写法不再命中（岩 不进 chars，也不被吞）',
+  a.chars.length === 1 && a.tagBare === '岩')
+
+a = parseRankArgs('奇偶')
+check('严格：跨角色共用别名 → 记歧义候选、不猜',
+  a.chars.length === 0 && a.ambiguous.length === 1 &&
+  a.ambiguous[0].keyword === '奇偶' && a.ambiguous[0].candidates.length === 2)
 
 a = parseRankArgs('胡桃 12金')
 check('“12金” → costMax', a.char === '胡桃' && a.costMax === 12)

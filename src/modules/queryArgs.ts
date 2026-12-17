@@ -6,7 +6,7 @@
  * 解析只做语法层的事（哪个 token 是什么），角色名/首领名的合法性由查询层校验
  * （唯一例外：位置简写里要靠 `findCharacter` / `findBoss` 判断"这个 token 像不像角色/首领"）。
  */
-import { findBoss, findCharacter } from '../model/CharacterIndex.js'
+import { findBoss, findCharacter, findCharacterExact } from '../model/CharacterIndex.js'
 
 /** 页码：第2页 / 2页 / 页2 / p2 / -p2（`页2` 是帮助与命令文案里的写法，2026-10-27 补齐） */
 const PAGE_RE = /^(?:第)?(\d+)页$|^页(\d+)$|^[pP](\d+)$|^-p(\d+)$/
@@ -48,6 +48,12 @@ export interface RankArgs {
   mainOnly: boolean
   page: number
   unknown: string[]
+  /**
+   * 别名歧义（跨角色共用同一别名，如 `奇偶` / `manekina`）
+   *
+   * 严格匹配下**不猜**：由 `apps/rank.ts` 提示用户写完整角色名（与角色攻略同一口径）。
+   */
+  ambiguous: Array<{ keyword: string, candidates: string[] }>
 }
 
 /** 危战榜参数（多出 版本 / 首领 / 档位） */
@@ -81,12 +87,12 @@ function splitAttachedCost (token: string): { char: string, costMin?: number, co
   const range = token.match(/^(.+?)(\d+)\s*[-~到]\s*(\d+)\s*金$/)
   if (range) {
     const char = range[1].trim()
-    if (char && findCharacter(char)) return { char, costMin: Number(range[2]), costMax: Number(range[3]) }
+    if (char && findCharacterExact(char).record) return { char, costMin: Number(range[2]), costMax: Number(range[3]) }
   }
   const max = token.match(/^(.+?)(\d+)\s*金$/)
   if (max) {
     const char = max[1].trim()
-    if (char && findCharacter(char)) return { char, costMax: Number(max[2]) }
+    if (char && findCharacterExact(char).record) return { char, costMax: Number(max[2]) }
   }
   const maxWithPrefix = token.match(/^(.+?)(?:金|成本)(\d+)$/)
   if (maxWithPrefix) {
@@ -143,26 +149,39 @@ export function parseRankArgs (text: unknown): RankArgs {
     cleanOnly: false,
     mainOnly: false,
     page: 1,
-    unknown: []
+    unknown: [],
+    ambiguous: []
   }
 
   /**
    * 收一个角色名（2026-12-17：多角色同时筛选，全部命中）
    *
-   * ⚠ `chars` 存**原始写法**（与 `char` 的历史语义一致：`别名` 不归一成标准名，
-   * 下游 `resolveChar` 会再解析一次）。同一角色换个写法（胡桃 / 桃）只保留先出现的那个。
+   * **严格匹配**（标准名或别名全等，用户 2026-12-17 定）：不猜前缀/子串 ——
+   * 否则 `#DPS 胡桃 夜` 会把「夜」当夜兰、`#DPS 神里` 会静默猜成绫华。
+   * 跨角色共用同一别名（`奇偶` / `manekina`）时记进 `ambiguous`，由 app 层提示写完整名。
+   *
+   * ⚠ `chars` 存**原始写法**（与 `char` 的历史语义一致）：同一角色换个写法（胡桃 / ht）只留第一个。
    */
   const addChar = (name: string): void => {
     const raw = String(name || '').trim()
-    const hit = findCharacter(raw)
-    if (!hit) return
-    const dup = args.chars.some(c => {
-      const h = findCharacter(c)
-      return !!h && h.name === hit.name
-    })
+    const hit = findCharacterExact(raw)
+    if (hit.candidates.length > 1) {
+      if (!args.ambiguous.some(a => a.keyword === raw)) {
+        args.ambiguous.push({ keyword: raw, candidates: hit.candidates.map(c => c.name) })
+      }
+      return
+    }
+    if (!hit.record) return
+    const dup = args.chars.some(c => findCharacterExact(c).record?.name === hit.record!.name)
     if (dup) return
     args.chars.push(raw)
     args.char = args.chars[0] || ''
+  }
+
+  /** 这个 token 能不能当角色（唯一命中或歧义候选） */
+  const isCharToken = (token: string): boolean => {
+    const hit = findCharacterExact(token)
+    return !!hit.record || hit.candidates.length > 0
   }
 
   for (const token of tokenize(text)) {
@@ -199,13 +218,13 @@ export function parseRankArgs (text: unknown): RankArgs {
     }
 
     /*
-     * 剩余 token：能解析成角色的**每个**都算筛选条件（2026-12-17 多角色同时筛选，全部命中）；
+     * 剩余 token：能**严格**解析成角色的每个都算筛选条件（2026-12-17 多角色同时筛选，全部命中）；
      * 不是角色的才当**裸词**（常含点号/字母，如 总伤杯S3.N）。
      *
      *    那段文字会跟着进 `e.msg`；两类来源的可信度不同 —— 显式条件原样筛选（不放宽），
      *    裸词先与数据集核对（不可核实时不参与筛选）。最终由 `rankQuery.resolveTags()` 统一解析。
      */
-    if (findCharacter(token)) addChar(token)
+    if (isCharToken(token)) addChar(token)
     else if (!args.chars.length) args.unknown.push(token)
     else args.tagBare = args.tagBare ? `${args.tagBare} ${token}` : token
   }

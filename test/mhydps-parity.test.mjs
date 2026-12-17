@@ -145,12 +145,21 @@ const strip = (r) => {
    */
   const foldTag = (o) => {
     // 2026-10-27 新增 `all`（总榜模式）：合并前没有该字段，比对时摘掉
-    // 2026-12-17 新增 `chars`（多角色同时筛选，见偏差 B23）：合并前没有该字段，比对时摘掉
-    const { tagExplicit: _e, tagBare, all: _all, chars: _chars, ...rest } = o
+    // 2026-12-17 新增 `chars`（多角色同时筛选）与 `ambiguous`（别名歧义候选，见偏差 B23）
+    const { tagExplicit: _e, tagBare, all: _all, chars: _chars, ambiguous: _amb, ...rest } = o
     return { ...rest, tag: [rest.tag, tagBare].filter(Boolean).join(' ') }
   }
-  push('parseRankArgs 与合并前一致（除偏差 B18：tag 拆成 tag/tagBare/tagExplicit）',
-    a.filter((t, i) => JSON.stringify(foldTag(QA.parseRankArgs(t))) !== JSON.stringify(foldTag(snap.arg.rank[i]))), [])
+  /*
+   * 偏差 B23（用户 2026-12-17）：角色筛选改为**严格匹配**（标准名 / 别名全等），
+   * 不再按前缀 / 包含猜一个角色。合并前的快照对 `uid:100000000 桃` 会把「桃」猜成胡桃，
+   * 现在 `char` 为空（`桃` 不是任何角色的精确别名）—— 该用例按偏差排除，另用一条断言钉住新口径。
+   */
+  const strictAffected = new Set(['uid:100000000 桃'])
+  push('parseRankArgs 与合并前一致（除偏差 B18：tag 拆分；B23：角色严格匹配）',
+    a.filter((t, i) => !strictAffected.has(t) &&
+      JSON.stringify(foldTag(QA.parseRankArgs(t))) !== JSON.stringify(foldTag(snap.arg.rank[i]))), [])
+  ok('B23：子串不再被猜成角色（`uid:100000000 桃` 的 char 为空）',
+    QA.parseRankArgs('uid:100000000 桃').char === '')
   ok('parseRankArgs 的显式/裸词来源分开：裸词进 tagBare、`标签:X` 进 tag',
     (() => {
       const bare = QA.parseRankArgs('胡桃 总伤杯S3')

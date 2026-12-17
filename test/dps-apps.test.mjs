@@ -138,5 +138,21 @@ for (const name of STRUCTURE_APPS) {
     /if \(args\.char\) return await this\.replyCharTiers/.test(src))
 }
 
+// ---------- 8. 别名严格匹配与提示（2026-12-17） ----------
+{
+  const src = readText(path.join(pluginRoot, 'src', 'apps', 'rank.ts'))
+  ok('rank: 歧义时提示候选、不猜', /args\.ambiguous\.length/.test(src) && /匹配到多个角色/.test(src))
+  ok('rank: 认不出但能给出相近候选时明确提示', /没有找到角色/.test(src) && /searchCharacters/.test(src))
+  ok('rank: 提示文案面向使用者（不带配置键/路径）',
+    !/modules\.|config\/|\.yaml/.test((src.match(/没有找到角色[\s\S]{0,200}/) || [''])[0]))
+
+  // 解析层：严格匹配（标准名 / 别名全等），子串不猜
+  const QA = await import(pathToFileURL(path.join(libDir, 'modules', 'queryArgs.js')).href)
+  ok('parseRankArgs: 精确别名可用', QA.parseRankArgs('火神').chars[0] === '火神')
+  ok('parseRankArgs: 子串不再猜成角色', QA.parseRankArgs('桃').chars.length === 0)
+  ok('parseRankArgs: 跨角色共用别名记进 ambiguous',
+    QA.parseRankArgs('奇偶').ambiguous.length === 1)
+}
+
 const bad = report()
 process.exit(bad ? 1 : 0)

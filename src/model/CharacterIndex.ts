@@ -129,6 +129,26 @@ export function findCharacter (keyword: unknown): CharacterRecord | null {
   return candidates(keyword)[0]?.record || null
 }
 
+/**
+ * **严格**匹配：标准名或别名**全等**才算命中（不猜前缀/子串）
+ *
+ * 供「不许猜」的场景用（`#DPS` 的角色筛选，2026-12-17 用户定）：
+ *   · 唯一命中 → `record` 有值；
+ *   · 多个命中（跨角色共用同一别名，如 `奇偶` / `manekina`）→ `record` 为 null，
+ *     `candidates` 给出全部候选，由调用方提示用户写完整名；
+ *   · 没有命中 → 两者都空（调用方按"不是角色"处理，别退回包含式）。
+ *
+ * 与 `findCharacter()` 的差别：后者会按前缀/包含打分取第一个，`#DPS 神里` 会被猜成绫华；
+ * 这里返回 `candidates` 让调用方**不猜**（与角色攻略的 `matchCharacter()` 同一口径）。
+ */
+export function findCharacterExact (keyword: unknown): { record: CharacterRecord | null, candidates: CharacterRecord[] } {
+  const key = norm(keyword)
+  if (!key) return { record: null, candidates: [] }
+  const hits = characters().filter(record =>
+    norm(record.name) === key || (record.alias || []).some(a => norm(a) === key))
+  return { record: hits.length === 1 ? hits[0] : null, candidates: hits }
+}
+
 /** 关键词 → 角色候选列表 */
 export function searchCharacters (keyword: unknown, limit = 8): CharacterRecord[] {
   return candidates(keyword).slice(0, limit).map(c => c.record)
