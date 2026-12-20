@@ -149,13 +149,21 @@ ok('原视图不为空', !B.isViewEmpty(view))
   const withIcons = SV.withIcons(view, { character: '胡桃' })
   const items = withIcons.sections.flatMap(s => (s.rows ?? []).flatMap(r => r.items ?? []))
   const weaponItem = items.find(i => i.ref === 'weapon:护摩之杖')
-  // 挂图与否取决于 miao 是否在场：在场必须挂、且路径非空；不在场必须不挂 icon 字段（不报错）
+  // 挂图与否取决于 miao / Atlas 是否在场：
+  //   · miao 在场 → 必须挂 miao 图；
+  //   · miao 不在场但 Atlas 图鉴在场 → 由 Atlas 图标兜底（iconSource=atlas）；
+  //   · 两者都不在场 → 不挂 icon 字段也不报错。
   const miaoDir = process.env.META_MIAO_DIR || path.resolve(pluginRoot, '..', 'miao-plugin')
   const hasMiao = fs.existsSync(path.join(miaoDir, 'resources', 'meta-gs', 'character'))
+  const atlasRootNow = process.env.META_ATLAS_DIR || path.resolve(pluginRoot, '..', 'Atlas-Plugin')
+  const hasAtlasIndex = fs.existsSync(path.join(atlasRootNow, 'tool', 'Hesperides', 'Hesperides', 'data', 'index.json'))
   if (hasMiao) {
     ok('有 miao：武器条目挂上图', !!weaponItem?.icon)
     ok('有 miao：图标来源为 miao', weaponItem?.iconSource === 'miao')
     ok('有 miao：立绘可取', typeof SV.portraitOf('胡桃') === 'string')
+  } else if (hasAtlasIndex) {
+    ok('无 miao 但有 Atlas：武器条目由 Atlas 图标兜底', !!weaponItem?.icon && weaponItem?.iconSource === 'atlas')
+    console.log('⏭ 跳过：miao 不在场（miao 来源断言留待 bot 部署或设 META_MIAO_DIR）')
   } else {
     console.log('⏭ 跳过：miao 不在场（挂图断言留待 bot 部署或设 META_MIAO_DIR）')
     ok('无 miao：不挂 icon 字段', weaponItem?.icon === undefined)

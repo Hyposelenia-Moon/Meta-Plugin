@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, ensureTmp, libDir, pluginRoot, readText } from './_helper.mjs'
+import { createChecks, ensureTmp, hasAtlasAlias, libDir, pluginRoot, readText, recordSkip } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('#xx dps（v3 P1）')
 
@@ -179,8 +179,12 @@ if (hu.ok) {
 
 
 {
-  const huo = await queryCharDps('火神', {}, { downloadAvatars: false })
-  ok('别名「火神」解析为玛薇卡', huo.ok === true && huo.charName === '玛薇卡')
+  if (hasAtlasAlias) {
+    const huo = await queryCharDps('火神', {}, { downloadAvatars: false })
+    ok('别名「火神」解析为玛薇卡（Atlas 别名门面）', huo.ok === true && huo.charName === '玛薇卡')
+  } else {
+    recordSkip('Atlas 别名门面不在场：跳过「火神」别名断言（只认标准名）')
+  }
   const low = await queryCharDps('胡桃', { costMax: 12 }, { downloadAvatars: false })
   ok('金数上限筛选生效（所有档上界 ≤ 12）', low.ok === true && low.tiers.every(t => t.max <= 12))
   const none = await queryCharDps('不存在的角色', {}, { downloadAvatars: false })

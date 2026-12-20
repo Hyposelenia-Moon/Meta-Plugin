@@ -9,6 +9,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 /**
@@ -28,6 +29,39 @@ export const libDir = path.join(pluginRoot, 'lib')
 export const dataDir = path.join(pluginRoot, 'data')
 export const resourcesDir = path.join(pluginRoot, 'resources')
 export const tmpDir = path.join(pluginRoot, 'test', '.test-tmp')
+
+/* ============================================================
+ *  可选依赖：Atlas-Plugin 的别名门面（CharacterIndex / 别名断言要用）
+ *
+ * 2026-12-20：本插件不再维护本地别名表，角色别名一律走 Atlas 的 `modules/aliasApi.js`。
+ * 套件需要在**动态 import 被测模块之前**把 `META_ATLAS_DIR` 指到可用的 Atlas（AliasRes 在
+ * 模块求值时就会读取它），否则别名解析只能降级为「只认标准名」。
+ * 探测顺序：环境变量 → 同级 Atlas-Plugin（CI 的 companions 布局）→ 常见 bot 安装路径（本机开发）。
+ * ============================================================ */
+export const atlasRoot = (() => {
+  // 套件可选开关：META_TEST_NO_ATLAS=1 模拟「Atlas 未安装」，验证降级路径（只认标准名 + 别名断言跳过）
+  if (process.env.META_TEST_NO_ATLAS === '1') return ''
+  const candidates = [
+    process.env.META_ATLAS_DIR,
+    path.resolve(pluginRoot, '..', 'Atlas-Plugin'),
+    path.resolve(pluginRoot, '..', '..', 'plugins', 'Atlas-Plugin'),
+    'D:/Program Files/Yunzai/Yunzai/plugins/Atlas-Plugin'
+  ].filter(Boolean)
+  for (const dir of candidates) {
+    try {
+      const aliasApi = path.join(dir, 'modules', 'aliasApi.js')
+      if (!fs.existsSync(aliasApi)) continue
+      // Atlas 的 AliasLoader 依赖 `yaml`：目录在但依赖没装时门面 import 会失败 → 不算可用
+      const req = createRequire(path.join(dir, 'index.js'))
+      req.resolve('yaml')
+      return dir
+    } catch { /* 探测失败继续下一个 */ }
+  }
+  return ''
+})()
+/** 本次测试进程是否有可用的 Atlas 别名门面（缺则相关别名断言应跳过） */
+export const hasAtlasAlias = !!atlasRoot
+if (atlasRoot && !process.env.META_ATLAS_DIR) process.env.META_ATLAS_DIR = atlasRoot
 
 /** 建好临时目录并返回路径 */
 export function ensureTmp () {

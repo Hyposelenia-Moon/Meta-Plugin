@@ -3,7 +3,7 @@
  *
  * 用离线样例（test/fixtures/teams.sample.json）跑纯函数，不发网络请求。
  */
-import { checker, hasHost, installFrameworkStubs, loadFixture, mod, requireDeps } from './_helper.mjs'
+import { checker, hasAtlasAlias, hasHost, installFrameworkStubs, loadFixture, mod, recordSkip, requireDeps } from './_helper.mjs'
 
 installFrameworkStubs()
 requireDeps('yaml')
@@ -23,19 +23,25 @@ check('金数恒等式成立', teams.every(t => t.limitcost + t.normalcost === t
 
 // ---- 角色筛选 ----
 let hit = filterTeams(teams, { character: findCharacter('玛薇卡') })
-check('按角色名筛选', hit.length === 3, `命中 ${hit.length}`)
+// 样例里 t-003 的成员写成「火神」——Atlas 在场时按别名算命中（3 条），否则只认标准名（2 条）
+check('按角色名筛选', hit.length === (hasAtlasAlias ? 3 : 2), `命中 ${hit.length}`)
 
 hit = filterTeams(teams, { character: findCharacter('胡桃') })
 check('按角色名筛选（无别名）', hit.length === 1 && hit[0].id === 't-002')
 
-hit = filterTeams(teams, { character: findCharacter('火神') })
-check('按别名筛选命中玛薇卡记录', hit.length === 3, `命中 ${hit.length}`)
+if (hasAtlasAlias) {
+  // 2026-12-20：别名由 Atlas 别名门面裁决（本地 alias[] 已移除）
+  hit = filterTeams(teams, { character: findCharacter('火神') })
+  check('按别名筛选命中玛薇卡记录', hit.length === 3, `命中 ${hit.length}`)
 
-hit = filterTeams(teams, { character: findCharacter('旅行者') })
-check('“爷”所在记录按旅行者也能筛到', hit.length === 1 && hit[0].id === 't-004')
+  hit = filterTeams(teams, { character: findCharacter('旅行者') })
+  check('“爷”所在记录按旅行者也能筛到', hit.length === 1 && hit[0].id === 't-004')
 
-hit = filterTeams(teams, { character: findCharacter('玛薇卡'), mainOnly: true })
-check('主C 限定只匹配第一位（别名同样算命中）', hit.length === 3 && hit.every(t => ['玛薇卡', '火神'].includes(t.members[0].charId)), `命中 ${hit.length}`)
+  hit = filterTeams(teams, { character: findCharacter('玛薇卡'), mainOnly: true })
+  check('主C 限定只匹配第一位（别名同样算命中）', hit.length === 3 && hit.every(t => ['玛薇卡', '火神'].includes(t.members[0].charId)), `命中 ${hit.length}`)
+} else {
+  recordSkip('Atlas 别名门面不在场：跳过「火神 / 爷」别名筛选取舍（只认标准名）')
+}
 
 // ---- 多角色同时筛选（2026-12-17：**全部命中**） ----
 hit = filterTeams(teams, { characters: [findCharacter('胡桃'), findCharacter('行秋')] })
@@ -64,10 +70,10 @@ hit = filterTeams(teams, { characters: [findCharacter('胡桃')] })
 check('只有一个 characters 时等价单角色筛选', hit.length === 1 && hit[0].id === 't-002', `命中 ${hit.length}`)
 
 hit = filterTeams(teams, { characters: [findCharacter('玛薇卡')] })
-check('单角色不带主C：任一位置都算（3 条）', hit.length === 3, `命中 ${hit.length}`)
+check('单角色不带主C：任一位置都算（Atlas 在场 3 条 / 不在场 2 条）', hit.length === (hasAtlasAlias ? 3 : 2), `命中 ${hit.length}`)
 
 hit = filterTeams(teams, { characters: [findCharacter('玛薇卡')], mainOnly: true })
-check('单角色带主C：只匹配第一位（3 条都满足）', hit.length === 3, `命中 ${hit.length}`)
+check('单角色带主C：只匹配第一位（Atlas 在场 3 条 / 不在场 2 条）', hit.length === (hasAtlasAlias ? 3 : 2), `命中 ${hit.length}`)
 
 // 解析 → 筛选全链路（命令文本直接可查）
 {

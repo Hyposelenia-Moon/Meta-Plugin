@@ -221,7 +221,8 @@ export class CodexStore {
   }
 
   /**
-   * 关键词 → 标准角色名（阶段 2 会接 miao 别名；这里只做精确 / 去空白 / 包含）
+   * 关键词 → 标准角色名（**只做精确 / 去空白 / 包含**；别名解析不在这里，
+   * 统一走 Atlas 别名门面 `AliasRes`，见 `modules/characterResolver.ts`）
    *
    * 匹配顺序：精确 → 去掉空格后的精确 → 唯一包含命中 → null
    * 多个包含命中（歧义）同样返回 null，由调用方回「匹配到多个角色」

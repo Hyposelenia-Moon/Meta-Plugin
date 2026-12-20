@@ -1,10 +1,12 @@
 /**
  * 资源层自检（阶段 2）
  *
- * 三层：
- *   1. **纯函数**：`parseAliasModule()` 对 miao 别名文件的宽松解析（引号键 / 裸键 / 逗号值 / 尾随逗号）；
- *   2. **降级**：把资源根指向不存在的目录时，所有取图/别名接口都必须返回空且**不抛错**；
- *   3. **真实资源**（需要 miao 在场）：立绘 / 命座 / 武器 / 圣遗物 路径真实存在、索引规模合理、别名解析可用。
+ * 两层：
+ *   1. **降级**：把资源根指向不存在的目录时，所有取图接口都必须返回空且**不抛错**；
+ *   2. **真实资源**（需要 miao 在场）：立绘 / 命座 / 武器 / 圣遗物 路径真实存在、索引规模合理。
+ *
+ * 别名（2026-12-20）：**本插件不再自己解析 miao 的 `alias.js`**，别名统一走 Atlas 别名门面
+ * （`AliasRes`）；本套件同时钉住「MiaoRes 已无别名接口」。
  *
  * miao 目录：`META_MIAO_DIR` 优先；否则按 `<插件根>/../miao-plugin` 找（bot 部署里就是同级）。
  * 两处都没有 → 打印「跳过」并 exit 0（开发工作区默认如此）。
@@ -27,27 +29,12 @@ if (!fs.existsSync(miaoFile) || !fs.existsSync(iconFile) || !fs.existsSync(atlas
   process.exit(1)
 }
 
-const { MiaoRes, parseAliasModule } = await import(pathToFileURL(miaoFile).href)
+const miaoMod = await import(pathToFileURL(miaoFile).href)
+const { MiaoRes } = miaoMod
 const { iconForRef, weaponIcon, artifactIcon, consIcon, characterSplash, characterFace } = await import(pathToFileURL(iconFile).href)
 const { AtlasRes } = await import(pathToFileURL(atlasFile).href)
 
-// ---------- 1. 纯函数：别名文件解析 ----------
-{
-  const sample = [
-    'export const alias = {',
-    '  // 1.0',
-    "  琴: 'Jean,团长,代理团长',",
-    '  丽莎: "Lisa,阿姨",',
-    "  空: '男主,龙哥',",
-    '}'
-  ].join('\n')
-  const table = parseAliasModule(sample)
-  push('解析引号键与裸键', { 琴: table.琴, 丽莎: table.丽莎, 空: table.空 }, { 琴: 'Jean,团长,代理团长', 丽莎: 'Lisa,阿姨', 空: '男主,龙哥' })
-  push('注释行不影响解析', Object.keys(table).length, 3)
-  push('空文本 → 空表', parseAliasModule(''), {})
-}
-
-// ---------- 2. 降级：资源根不存在 ----------
+// ---------- 1. 降级：资源根不存在 ----------
 {
   const bogusRoot = path.join(pluginRoot, 'test', '.test-tmp', 'no-such-miao', 'resources')
   fs.rmSync(path.dirname(bogusRoot), { recursive: true, force: true })
@@ -59,16 +46,12 @@ const { AtlasRes } = await import(pathToFileURL(atlasFile).href)
   let cons = 'x'
   let weapon = 'x'
   let artifact = 'x'
-  let aliases = null
-  let resolve = 'x'
   try {
     status = bogus.status()
     splash = bogus.characterImage('胡桃')
     cons = bogus.consIcon('胡桃', 2)
     weapon = bogus.weaponIcon('护摩之杖')
     artifact = bogus.artifactIcon('炽烈的炎之魔女')
-    aliases = bogus.aliases('character')
-    resolve = bogus.resolveName('character', '桃')
   } catch {
     threw = true
   }
@@ -79,8 +62,9 @@ const { AtlasRes } = await import(pathToFileURL(atlasFile).href)
   push('命座 → null', cons, null)
   push('武器 → null', weapon, null)
   push('圣遗物 → null', artifact, null)
-  push('别名表 → 空表', aliases, {})
-  push('别名解析 → null', resolve, null)
+  ok('别名接口已移除（MiaoRes 不再有 aliases / resolveName）',
+    typeof bogus.aliases !== 'function' && typeof bogus.resolveName !== 'function')
+  ok('别名解析纯函数已移除（parseAliasModule 不再导出）', !('parseAliasModule' in miaoMod))
   ok('available === false', bogus.available === false)
 
   // Atlas 缺失同样不得抛错
@@ -98,7 +82,7 @@ const { AtlasRes } = await import(pathToFileURL(atlasFile).href)
   push('Atlas icon() 预留返回 null', bogusAtlas.icon('weapon', '护摩之杖'), null)
 }
 
-// ---------- 3. 真实资源（miao 在场时）----------
+// ---------- 2. 真实资源（miao 在场时）----------
 const miaoDir = process.env.META_MIAO_DIR || path.resolve(pluginRoot, '..', 'miao-plugin')
 const miaoRoot = path.join(miaoDir, 'resources')
 const hasMiao = fs.existsSync(path.join(miaoRoot, 'meta-gs', 'character'))
@@ -123,17 +107,6 @@ if (!hasMiao) {
   ok('护摩之杖图标存在', !!weapon && fs.existsSync(path.join(miaoRoot, weapon)))
   const arti = res.artifactIcon('炽烈的炎之魔女')
   ok('炽烈的炎之魔女套装图存在', !!arti && fs.existsSync(path.join(miaoRoot, arti)))
-
-  // 别名：data-driven（取表里第一条，验证"别名 → 标准名"能命中）
-  const table = res.aliases('character')
-  const firstKey = Object.keys(table)[0]
-  const firstAlias = String(table[firstKey] ?? '').split(/[,，]/)[0]
-  ok('别名表非空', !!firstKey)
-  if (firstKey && firstAlias) {
-    push(`别名解析：${firstAlias} → ${firstKey}`, res.resolveName('character', firstAlias), firstKey)
-  }
-  push('标准名本身也认', res.resolveName('character', firstKey), firstKey)
-  push('不存在的名字 → null', res.resolveName('character', '这个名字不存在'), null)
 
   // IconResolver 走 ref 解析
   const byRef = iconForRef('weapon:护摩之杖')

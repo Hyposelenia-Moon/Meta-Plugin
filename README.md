@@ -11,8 +11,8 @@ TRSS-Yunzai v3 插件：**原神角色攻略 · 强度榜单 · 练度查询**�
 | 依赖 | 必需 | 用途 |
 |---|---|---|
 | [TRSS-Yunzai v3](https://github.com/TimeRainStarSky/Yunzai) | ✅ | 插件运行环境 |
-| [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin) | ✅ | 图鉴版式、字体、图标、别名、面板取数 |
-| [Atlas-Plugin](https://github.com/AxiuCN/Atlas-Plugin) | 可选 | 图鉴资源补充；缺失或异常只降级、不报错 |
+| [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin) | ✅ | 图鉴版式、字体、图标、面板取数 |
+| [Atlas-Plugin](https://github.com/AxiuCN/Atlas-Plugin) | 可选 | 图鉴资源补充 + 别名门面（`modules/aliasApi.js`）；缺失或异常只降级（只认标准名）、不报错 |
 | 本地代理 | 可选 | 榜单 / 危战 / 练度联网时需要（国内直连 `www.mhydps.cn` 会在 TLS 握手阶段失败） |
 
 ## 安装
@@ -100,8 +100,8 @@ pnpm check     # 仅类型检查
 
 ## 致谢
 
-- [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin)（MIT）— 图鉴版式、字体、图标、别名与面板取数
-- [Atlas-Plugin](https://github.com/AxiuCN/Atlas-Plugin) — 图鉴资源补充与 v2 行构造器参考
+- [miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin)（MIT）— 图鉴版式、字体、图标与面板取数
+- [Atlas-Plugin](https://github.com/AxiuCN/Atlas-Plugin) — 图鉴资源补充、别名门面（`modules/aliasApi.js`）与 v2 行构造器参考
 - [mhydps.cn](https://www.mhydps.cn/) — 榜单与幽境危战数据
 - 第三方组件、移植与许可见 [NOTICE.md](./NOTICE.md)
 

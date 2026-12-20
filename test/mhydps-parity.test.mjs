@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, ensureTmp, libDir, pluginRoot, readText } from './_helper.mjs'
+import { createChecks, ensureTmp, hasAtlasAlias, libDir, pluginRoot, readText, recordSkip } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('与合并前逐字等价（阶段 4.8）')
 
@@ -100,8 +100,13 @@ const strip = (r) => {
   for (const q of snap.cases.rank) {
     mine.push({ q, opt: { downloadAvatars: false }, r: strip(await RQ.queryRank(q, { downloadAvatars: false, sort: q.sort })) })
   }
-  push(`DPS查询（${snap.cases.rank.length} 个查询）与合并前逐字一致`,
-    mine.filter((m, i) => JSON.stringify(m) !== JSON.stringify(snap.rank[i])).map((m, i) => JSON.stringify(m.q)), [])
+  if (hasAtlasAlias) {
+    push(`DPS查询（${snap.cases.rank.length} 个查询）与合并前逐字一致`,
+      mine.filter((m, i) => JSON.stringify(m) !== JSON.stringify(snap.rank[i])).map((m, i) => JSON.stringify(m.q)), [])
+  } else {
+    // 快照里有 `{char:'火神'}` / `{char:'旅行者'}`（样例成员写成「爷」）等别名查询，没有 Atlas 无法复现
+    recordSkip('Atlas 别名门面不在场：跳过 DPS 查询逐字等价断言（其中含别名查询）')
+  }
 }
 
 /* 2026-11-29：`queryRaid` 随 P1 删除，危战榜查询的逐字比对不再适用；其底层 filter/sort/buildRows 仍由 raid-filter 等套件覆盖 */
@@ -145,22 +150,25 @@ const strip = (r) => {
    */
   const foldTag = (o) => {
     // 2026-10-27 新增 `all`（总榜模式）：合并前没有该字段，比对时摘掉
-    // 2026-12-17 新增 `chars`（多角色同时筛选）、`ambiguous`（别名歧义候选）、
-    //   `mainOnlyExplicit`（主C 是否用户显式写的，多角色时第一位默认就是主C）—— 均见偏差 B23
-    const { tagExplicit: _e, tagBare, all: _all, chars: _chars, ambiguous: _amb, mainOnlyExplicit: _moe, ...rest } = o
+    // 2026-12-17 新增 `chars`（多角色同时筛选）、`mainOnlyExplicit`（主C 是否用户显式写的）—— 见偏差 B23
+    const { tagExplicit: _e, tagBare, all: _all, chars: _chars, mainOnlyExplicit: _moe, ...rest } = o
     return { ...rest, tag: [rest.tag, tagBare].filter(Boolean).join(' ') }
   }
   /*
    * 偏差 B23（用户 2026-12-17）：角色筛选改为**严格匹配**（标准名 / 别名全等），
-   * 不再按前缀 / 包含猜一个角色。合并前的快照对 `uid:100000000 桃` 会把「桃」猜成胡桃，
-   * 现在 `char` 为空（`桃` 不是任何角色的精确别名）—— 该用例按偏差排除，另用一条断言钉住新口径。
+   * 不再按前缀 / 包含猜一个角色。2026-12-20 起别名来源改为 Atlas 别名门面：
+   * Atlas 把 `桃` 解析为规范名「胡桃」（`桃` 是精确别名），所以 `uid:100000000 桃`
+   * 的 `char` 又会是「桃」—— 与合并前快照一致；删除本地别名表后，Atlas 不在场时只认标准名。
    */
-  const strictAffected = new Set(['uid:100000000 桃'])
-  push('parseRankArgs 与合并前一致（除偏差 B18：tag 拆分；B23：角色严格匹配）',
-    a.filter((t, i) => !strictAffected.has(t) &&
+  push('parseRankArgs 与合并前一致（除偏差 B18：tag 拆分）',
+    a.filter((t, i) => (hasAtlasAlias || t !== 'uid:100000000 桃') &&
       JSON.stringify(foldTag(QA.parseRankArgs(t))) !== JSON.stringify(foldTag(snap.arg.rank[i]))), [])
-  ok('B23：子串不再被猜成角色（`uid:100000000 桃` 的 char 为空）',
-    QA.parseRankArgs('uid:100000000 桃').char === '')
+  if (hasAtlasAlias) {
+    ok('B23：别名由 Atlas 裁决（`桃` → 胡桃，char 保留原写法）',
+      QA.parseRankArgs('uid:100000000 桃').char === '桃')
+  } else {
+    recordSkip('Atlas 别名门面不在场：跳过 B23 别名断言（只认标准名）')
+  }
   ok('parseRankArgs 的显式/裸词来源分开：裸词进 tagBare、`标签:X` 进 tag',
     (() => {
       const bare = QA.parseRankArgs('胡桃 总伤杯S3')

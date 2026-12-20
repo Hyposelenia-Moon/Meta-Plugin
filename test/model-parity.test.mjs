@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, ensureTmp, libDir, pluginRoot } from './_helper.mjs'
+import { createChecks, ensureTmp, hasAtlasAlias, libDir, pluginRoot, recordSkip } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('模型层等价（阶段 4.3）')
 
@@ -49,11 +49,16 @@ const fixture = (name) => JSON.parse(fs.readFileSync(path.join(pluginRoot, 'test
   ok('character_id 唯一', new Set(chars.map(c => c.character_id)).size === chars.length)
 
   ok('官方名命中', CI.findCharacter('胡桃')?.name === '胡桃')
-  ok('别名命中（火神 → 玛薇卡）', CI.findCharacter('火神')?.name === '玛薇卡')
-  ok('别名命中（龟 → 神里绫华）', CI.findCharacter('龟')?.name === '神里绫华')
-  ok('别名命中（爷 → 旅行者）', CI.findCharacter('爷')?.name === '旅行者')
-  ok('英文别名命中（hutao → 胡桃）', CI.findCharacter('hutao')?.name === '胡桃')
-  ok('大小写不敏感（HUTAO）', CI.findCharacter('HUTAO')?.name === '胡桃')
+  if (hasAtlasAlias) {
+    // 2026-12-20：别名由 Atlas 别名门面裁决（本地 alias[] 已移除）
+    ok('别名命中（火神 → 玛薇卡）', CI.findCharacter('火神')?.name === '玛薇卡')
+    ok('别名命中（龟 → 神里绫华）', CI.findCharacter('龟')?.name === '神里绫华')
+    ok('别名命中（爷 → 旅行者）', CI.findCharacter('爷')?.name === '旅行者')
+    ok('英文别名命中（hutao → 胡桃）', CI.findCharacter('hutao')?.name === '胡桃')
+    ok('大小写不敏感（HUTAO）', CI.findCharacter('HUTAO')?.name === '胡桃')
+  } else {
+    recordSkip('Atlas 别名门面不在场：跳过角色别名命中断言（只认标准名）')
+  }
   ok('未知角色 → null', CI.findCharacter('不存在的角色') === null)
   ok('空关键词 → null', CI.findCharacter('') === null)
 
@@ -61,13 +66,13 @@ const fixture = (name) => JSON.parse(fs.readFileSync(path.join(pluginRoot, 'test
   ok('模糊检索给候选', cands.length >= 1 && cands.every(c => c.name.includes('神里')))
 
   ok('avatarIdOf 官方名', CI.avatarIdOf('胡桃') === '10000046')
-  ok('avatarIdOf 别名', CI.avatarIdOf('龟') === '10000002')
+  if (hasAtlasAlias) ok('avatarIdOf 别名', CI.avatarIdOf('龟') === '10000002')
   ok('avatarIdOf 未知 → 空串', CI.avatarIdOf('不存在的角色') === '')
 
   const traveler = CI.findCharacter('旅行者')
   const hutao = CI.findCharacter('胡桃')
   ok('memberIs 认正式名', CI.memberIs('旅行者', traveler))
-  ok('memberIs 认别名', CI.memberIs('爷', traveler))
+  if (hasAtlasAlias) ok('memberIs 认别名', CI.memberIs('爷', traveler))
   ok('memberIs 不误判', !CI.memberIs('胡桃', traveler) && CI.memberIs('胡桃', hutao))
 
   ok('元素中文化', CI.elementCn('Pyro') === '火' && CI.elementCn('Cryo') === '冰')

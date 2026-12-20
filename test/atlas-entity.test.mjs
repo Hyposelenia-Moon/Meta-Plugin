@@ -59,27 +59,56 @@ ok('Atlas 缺失时不抛错', !threw)
 ok('Atlas 缺失时 entityOf 返回 null', entity === null)
 ok('Atlas 缺失时 icon 返回 null', icon === null)
 
-/* ---------- 1b. 别名结果的版本化小缓存（不复制 Atlas 的别名表） ---------- */
-const tmpRoot = path.join(pluginRoot, 'test', '.test-tmp', 'atlas-alias')
-fs.rmSync(tmpRoot, { recursive: true, force: true })
-fs.mkdirSync(path.join(tmpRoot, 'modules'), { recursive: true })
-const aliasFile = path.join(tmpRoot, 'modules', 'aliasApi.js')
-fs.writeFileSync(aliasFile, [
-  'export const calls = { n: 0 }',
-  'export async function resolveAlias (name) { calls.n += 1; return { candidates: [name + "-A"] } }',
-  ''
-].join('\n'), 'utf8')
-const aliasAtlas = new AtlasRes(tmpRoot)
-const aliasMod = await import(pathToFileURL(aliasFile).href)
-const aliasFirst = await aliasAtlas.resolveAlias('胡桃')
-const aliasSecond = await aliasAtlas.resolveAlias('胡桃')
-ok('同一名字第二次走缓存（只调 Atlas 一次）', aliasMod.calls.n === 1 && aliasFirst.length === 1 && aliasSecond === aliasFirst)
-await aliasAtlas.resolveAlias('夜兰')
-ok('不同名字各调一次', aliasMod.calls.n === 2)
-const future = new Date(Date.now() + 5000)
-fs.utimesSync(aliasFile, future, future)
-await aliasAtlas.resolveAlias('胡桃')
-ok('aliasApi.js 变更后缓存整体失效', aliasMod.calls.n === 3)
+/* ---------- 1b. AliasRes：Atlas 别名门面的本插件适配层（2026-12-20） ---------- */
+{
+  const { AliasRes } = await import(pathToFileURL(path.join(libDir, 'model', 'AliasRes.js')).href)
+  const absent = new AliasRes(path.join(pluginRoot, 'test', '.test-tmp', 'no-such-atlas-alias'))
+  await absent.load()
+  ok('Atlas 缺失：load() 返回 false 且 available() 为 false', absent.available() === false)
+  const empty = absent.canonicalOf('芙芙')
+  ok('Atlas 缺失：canonicalOf 返回空结构（不抛错，主功能降级为只认标准名）',
+    empty && empty.hit === false && empty.canonical === '' && empty.origin === '')
+
+  const tmpRoot = path.join(pluginRoot, 'test', '.test-tmp', 'alias-res-fixture')
+  fs.rmSync(tmpRoot, { recursive: true, force: true })
+  fs.mkdirSync(path.join(tmpRoot, 'modules'), { recursive: true })
+  const aliasFile = path.join(tmpRoot, 'modules', 'aliasApi.js')
+  fs.writeFileSync(aliasFile, [
+    'export const calls = { canonical: 0, version: 0 }',
+    'let version = 1',
+    'export function getAliasVersion () { calls.version += 1; return version }',
+    'export function bumpAliasVersion () { version += 1 }',
+    'export function resolveCanonical (name, game, options = {}) {',
+    '  calls.canonical += 1',
+    "  if (game !== 'gi') throw Error('游戏必须为gi')",
+    "  if (name === '异常') throw Error('失败回落')",
+    "  if (name === '芙芙') return { key: name, canonical: '芙宁娜', type: options.type || 'character', origin: 'fixture' }",
+    '  return { key: name, canonical: null, type: null, origin: null }',
+    '}'
+  ].join('\n'), 'utf8')
+  const fixture = new AliasRes(tmpRoot)
+  ok('Atlas 门面在场：load() 返回 true', await fixture.load() === true && fixture.available() === true)
+  const aliasMod = await import(pathToFileURL(aliasFile).href)
+
+  const first = fixture.canonicalOf('芙芙')
+  ok('canonicalOf 透传 Atlas 的 resolveCanonical 结果',
+    first.hit === true && first.canonical === '芙宁娜' && first.origin === 'fixture')
+  ok('canonicalOf 传 gameId=gi 与 type=character',
+    aliasMod.calls.canonical === 1)
+  fixture.canonicalOf('芙芙')
+  ok('同一名字第二次走本模块缓存（不再调 Atlas）', aliasMod.calls.canonical === 1)
+  const miss = fixture.canonicalOf('夜兰')
+  ok('未命中 → 空结构', miss.hit === false && miss.canonical === '' && aliasMod.calls.canonical === 2)
+  aliasMod.bumpAliasVersion()
+  fixture.canonicalOf('芙芙')
+  ok('getAliasVersion() 变化后缓存整体失效（重新问 Atlas）', aliasMod.calls.canonical === 3)
+  const broken = fixture.canonicalOf('异常')
+  ok('Atlas 抛错被吞掉 → 空结构（不中断调用方）', broken.hit === false && broken.canonical === '')
+
+  // 本地旧实现已移除：characters.json 不再带 alias[]（别名只来自 Atlas）
+  const chars = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'resources', 'data', 'characters.json'), 'utf8'))
+  ok('characters.json 不再含 alias[] 字段', chars.length > 0 && chars.every(c => !('alias' in c)))
+}
 
 /* ---------- 2. 真实图鉴 ---------- */
 

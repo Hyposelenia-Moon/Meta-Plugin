@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, ensureTmp, hasHost, libDir, pluginRoot } from './_helper.mjs'
+import { createChecks, ensureTmp, hasAtlasAlias, hasHost, libDir, pluginRoot, recordSkip } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('查询层等价（阶段 4.4）')
 
@@ -79,15 +79,21 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   ok('金数恒等式成立', teams.every(t => t.limitcost + t.normalcost === t.cost))
 
   let hit = RQ.filterTeams(teams, { character: CI.findCharacter('玛薇卡') })
-  ok('按角色名筛选', hit.length === 3)
+  // 样例里 t-003 的成员写成「火神」——Atlas 在场时按别名算命中（3 条），否则只认标准名（2 条）
+  ok('按角色名筛选', hit.length === (hasAtlasAlias ? 3 : 2))
   hit = RQ.filterTeams(teams, { character: CI.findCharacter('胡桃') })
   ok('按角色名筛选（无别名）', hit.length === 1 && hit[0].id === 't-002')
-  hit = RQ.filterTeams(teams, { character: CI.findCharacter('火神') })
-  ok('按别名筛选命中玛薇卡记录', hit.length === 3)
-  hit = RQ.filterTeams(teams, { character: CI.findCharacter('旅行者') })
-  ok('“爷”所在记录按旅行者也能筛到', hit.length === 1 && hit[0].id === 't-004')
-  hit = RQ.filterTeams(teams, { character: CI.findCharacter('玛薇卡'), mainOnly: true })
-  ok('主C 限定只匹配第一位（别名同样算命中）', hit.length === 3 && hit.every(t => ['玛薇卡', '火神'].includes(t.members[0].charId)))
+  if (hasAtlasAlias) {
+    // 2026-12-20：别名由 Atlas 别名门面裁决（本地 alias[] 已移除）
+    hit = RQ.filterTeams(teams, { character: CI.findCharacter('火神') })
+    ok('按别名筛选命中玛薇卡记录', hit.length === 3)
+    hit = RQ.filterTeams(teams, { character: CI.findCharacter('旅行者') })
+    ok('“爷”所在记录按旅行者也能筛到', hit.length === 1 && hit[0].id === 't-004')
+    hit = RQ.filterTeams(teams, { character: CI.findCharacter('玛薇卡'), mainOnly: true })
+    ok('主C 限定只匹配第一位（别名同样算命中）', hit.length === 3 && hit.every(t => ['玛薇卡', '火神'].includes(t.members[0].charId)))
+  } else {
+    recordSkip('Atlas 别名门面不在场：跳过「火神 / 爷」别名筛选取舍（只认标准名）')
+  }
 
   hit = RQ.filterTeams(teams, { costMax: 12 })
   ok('costMax 上限筛选', hit.length === 3 && hit.every(t => t.cost <= 12))
@@ -171,7 +177,11 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   hit = DQ.filterRaids(raids, { bossRecord: CI.findBoss('重拳出击鸭') })
   ok('按首领名简称筛选', hit.length === 1 && hit[0].id === 'r-004')
 
-  ok('旅行者命中两条（含“爷”写法）', DQ.filterRaids(raids, { character: CI.findCharacter('旅行者') }).length === 2)
+  if (hasAtlasAlias) {
+    ok('旅行者命中两条（含“爷”写法）', DQ.filterRaids(raids, { character: CI.findCharacter('旅行者') }).length === 2)
+  } else {
+    recordSkip('Atlas 别名门面不在场：跳过「爷 → 旅行者」危战别名筛选断言')
+  }
   hit = DQ.filterRaids(raids, { character: CI.findCharacter('玛薇卡') })
   ok('按角色筛选', hit.length === 1 && hit[0].id === 'r-004')
 

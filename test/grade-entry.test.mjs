@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { libDir } from './_helper.mjs'
 const load = rel => import(pathToFileURL(path.join(libDir, rel)).href)
 const { codexStore } = await load('model/CodexStore.js')
-const { atlasRes } = await load('model/AtlasRes.js')
+const { aliasRes } = await load('model/AliasRes.js')
 const appFile = path.join(libDir, 'apps/grade.js')
 let source = fs.readFileSync(appFile, 'utf8')
 source = source.replace(/import plugin from ['"][^'"]+['"];?/, 'const plugin = class { constructor() {} };')
@@ -20,14 +20,14 @@ const guide = { schema: 3, name: '芙宁娜', presets: [
   { id: 'dps', name: '输出', role: 'dps', meta: { 定位: '输出' }, v2: { weapons: [{ label: '推荐', items: [{ name: '静水流涌之辉' }] }], panels: [{ k: '暴击伤害', v: '200%' }] } },
   { id: 'support', name: '辅助', role: 'support', meta: { 定位: '辅助' }, v2: { weapons: [{ label: '推荐', items: [{ name: '西风剑' }] }], panels: [{ k: '元素充能效率', v: '200%' }] } }
 ] }
-const backup = { listAll: codexStore.listAll, getGuide: codexStore.getGuide, getSignature: codexStore.getSignature, getWeaponTags: codexStore.getWeaponTags, resolveAlias: atlasRes.resolveAlias }
+const backup = { listAll: codexStore.listAll, getGuide: codexStore.getGuide, getSignature: codexStore.getSignature, getWeaponTags: codexStore.getWeaponTags, canonicalOf: aliasRes.canonicalOf }
 let readCount = 0, rendered, ruleTitle = '芙宁娜-西风纯辅'
 let data = guide
 codexStore.listAll = () => ['芙宁娜']
 codexStore.getGuide = name => { assert.equal(name, '芙宁娜'); return data }
 codexStore.getSignature = () => null
 codexStore.getWeaponTags = () => ({})
-atlasRes.resolveAlias = async () => ['芙宁娜']
+aliasRes.canonicalOf = () => ({ hit: true, canonical: '芙宁娜', origin: 'fixture' })
 globalThis.__metaGradeEntry = {
   readProfile: async (_event, name) => {
     readCount++; assert.equal(name, '芙宁娜')
@@ -86,7 +86,8 @@ try {
   assert.ok(rendered.presetWeightText.includes('面板 45%'), rendered.presetWeightText)
 } finally {
   Object.assign(codexStore, { listAll: backup.listAll, getGuide: backup.getGuide, getSignature: backup.getSignature, getWeaponTags: backup.getWeaponTags })
-  atlasRes.resolveAlias = backup.resolveAlias
+  aliasRes.canonicalOf = backup.canonicalOf
   delete globalThis.__metaGradeEntry
 }
 console.log('真实练度入口：别名、miao标题、手动预设、独立目标、歧义与读取次数通过')
+process.exit(0)

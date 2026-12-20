@@ -1,7 +1,18 @@
-/** 攻略与练度共用角色解析；标准集合裁决双向别名，歧义不取第一项。 */
-import { atlasRes } from '../model/AtlasRes.js'
+/**
+ * 攻略与练度共用角色解析
+ *
+ * 2026-12-20 用户定：**别名只认 Atlas**（本插件不再自己维护别名表）——
+ *   · 别名来源统一为 Atlas 别名门面（`AliasRes.canonicalOf`，合并了 miao / miao 自定义 / Atlas 预设 / 用户自定义）；
+ *   · 旧的「本地 `characters.json` 的 `alias[]`」「自解析 miao `alias.js`」两条通道已移除；
+ *   · Atlas 不可用时降级：只认标准名（别名解析为空，不抛错）。
+ *
+ * 匹配次序（与旧口径一致，别名来源换了）：
+ *   1. 标准名精确（归一化后全等）；
+ *   2. Atlas 规范名（别名 → 标准名）；
+ *   3. 唯一包含（`芙宁` → `芙宁娜`）；多候选时不猜，返回候选列表。
+ */
+import { aliasRes } from '../model/AliasRes.js'
 import { codexStore } from '../model/CodexStore.js'
-import { miaoRes } from '../model/MiaoRes.js'
 
 export interface CharacterMatch {
   name: string | null
@@ -10,8 +21,8 @@ export interface CharacterMatch {
 
 export interface CharacterResolverSources {
   names: readonly string[]
-  atlas: (keyword: string) => Promise<readonly string[]>
-  miaoAliases: () => Record<string, string>
+  /** Atlas 别名门面：输入 → 规范名（未命中 / 不可用返回空结构） */
+  canonical: (keyword: string) => { hit: boolean, canonical: string, origin: string }
 }
 
 const normalize = (text: string): string => String(text ?? '').replace(/\s+/g, '').toLowerCase()
@@ -25,19 +36,14 @@ export async function matchCharacter (keyword: string, sources: CharacterResolve
   const exact = names.filter(name => normalize(name) === key)
   if (exact.length) return resultOf(exact)
 
+  // 别名 → 规范名（Atlas）；规范名与标准名归一化后全等即命中
   try {
-    const aliases = new Set((await sources.atlas(keyword)).map(normalize))
-    const hits = names.filter(name => aliases.has(normalize(name)))
-    if (hits.length) return resultOf(hits)
-  } catch { /* Atlas 可选，失败回落 miao / 数据 */ }
-
-  try {
-    const table = sources.miaoAliases()
-    const hits = names.filter(name => Object.entries(table).some(([canonical, aliases]) =>
-      normalize(canonical) === normalize(name) &&
-      [canonical, ...String(aliases ?? '').split(/[,，、]/)].some(alias => normalize(alias) === key)))
-    if (hits.length) return resultOf(hits)
-  } catch { /* miao 缺失仍可按标准名与唯一包含查询 */ }
+    const canonical = sources.canonical(keyword)?.canonical || ''
+    if (canonical) {
+      const hits = names.filter(name => normalize(name) === normalize(canonical))
+      if (hits.length) return resultOf(hits)
+    }
+  } catch { /* Atlas 可选，失败回落「唯一包含」 */ }
 
   return resultOf(names.filter(name => normalize(name).includes(key)))
 }
@@ -45,9 +51,6 @@ export async function matchCharacter (keyword: string, sources: CharacterResolve
 export async function resolveCharacterMatch (keyword: string): Promise<CharacterMatch> {
   return await matchCharacter(keyword, {
     names: codexStore.listAll(),
-    atlas: name => atlasRes.resolveAlias(name),
-    miaoAliases: () => miaoRes.aliases('character')
+    canonical: name => aliasRes.canonicalOf(name, 'character')
   })
 }
-
-

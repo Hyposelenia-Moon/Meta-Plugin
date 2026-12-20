@@ -4,7 +4,7 @@
  * 这两条路是群友实际会打的两种写法（`#DPS 胡桃 12金` 与 `#DPS 角色:胡桃 金:12`），
  * 解析错了会静默变成「没有符合条件的结果」，所以逐种写法钉住。
  */
-import { checker, installFrameworkStubs, mod } from './_helper.mjs'
+import { checker, hasAtlasAlias, installFrameworkStubs, mod, recordSkip } from './_helper.mjs'
 
 installFrameworkStubs()
 
@@ -34,8 +34,26 @@ check('多角色：显式 `角色:A,B`', JSON.stringify(a.chars) === JSON.string
 a = parseRankArgs('角色:胡桃 角色:行秋')
 check('多角色：显式键值写两次会累加', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
 
-a = parseRankArgs('胡桃 ht')
-check('多角色：同一角色的两种写法只留一个（标准名 + 精确别名）', JSON.stringify(a.chars) === JSON.stringify(['胡桃']))
+a = parseRankArgs('胡桃 行秋')
+check('多角色：空格分隔 → chars 两项', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
+check('多角色：char 仍是第一个（兼容旧调用）', a.char === '胡桃')
+
+a = parseRankArgs('胡桃、行秋')
+check('多角色：顿号分隔', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
+
+a = parseRankArgs('角色:胡桃,行秋')
+check('多角色：显式 `角色:A,B`', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
+
+a = parseRankArgs('角色:胡桃 角色:行秋')
+check('多角色：显式键值写两次会累加', JSON.stringify(a.chars) === JSON.stringify(['胡桃', '行秋']))
+
+if (hasAtlasAlias) {
+  // 2026-12-20：别名来源改为 Atlas 别名门面（Atlas 的别名表含 miao / 预设 / 自定义四层）
+  a = parseRankArgs('胡桃 阿修')
+  check('多角色：同一角色的两种写法只留一个（标准名 + Atlas 别名）', JSON.stringify(a.chars) === JSON.stringify(['胡桃']))
+} else {
+  recordSkip('Atlas 别名门面不在场：跳过「标准名 + Atlas 别名去重」断言')
+}
 
 a = parseRankArgs('胡桃 行秋 12金')
 check('多角色 + 金数', JSON.stringify([a.chars, a.costMax]) === JSON.stringify([['胡桃', '行秋'], 12]))
@@ -43,15 +61,25 @@ check('多角色 + 金数', JSON.stringify([a.chars, a.costMax]) === JSON.string
 a = parseRankArgs('胡桃 行秋 宏')
 check('多角色之后的裸词仍是标签', JSON.stringify([a.chars, a.tagBare]) === JSON.stringify([['胡桃', '行秋'], '宏']))
 
-// ---- 别名严格匹配（2026-12-17 用户定：不许猜） ----
-a = parseRankArgs('火神')
-check('严格：精确别名可用（火神 → 玛薇卡）', a.chars[0] === '火神' && a.ambiguous.length === 0)
+// ---- 别名严格匹配（2026-12-17 用户定：不许猜；2026-12-20 别名由 Atlas 裁决） ----
+if (hasAtlasAlias) {
+  a = parseRankArgs('火神')
+  check('Atlas 别名：火神 → 玛薇卡（chars 保留原写法）', a.chars[0] === '火神')
 
-a = parseRankArgs('桃')
-check('严格：子串不再猜成角色（桃 ≠ 胡桃）', a.chars.length === 0 && a.unknown.includes('桃'))
+  a = parseRankArgs('桃')
+  check('Atlas 别名：桃 → 胡桃（atlas 的精确别名）', a.chars.length === 1 && a.chars[0] === '桃')
 
-a = parseRankArgs('神里')
-check('严格：子串不再猜成角色（神里 ≠ 神里绫华）', a.chars.length === 0 && a.unknown.includes('神里'))
+  a = parseRankArgs('神里')
+  check('Atlas 别名：神里 → 神里绫华（atlas 的精确别名）', a.chars.length === 1 && a.chars[0] === '神里')
+
+  a = parseRankArgs('阿修')
+  check('Atlas 别名：阿修 → 胡桃', a.chars.length === 1 && a.chars[0] === '阿修')
+} else {
+  recordSkip('Atlas 别名门面不在场：跳过别名解析断言（只认标准名）')
+}
+
+a = parseRankArgs('胡')
+check('严格：Atlas 也不认的子串不猜成角色（胡 ≠ 胡桃）', a.chars.length === 0 && a.unknown.includes('胡'))
 
 a = parseRankArgs('胡桃 夜')
 check('严格：多角色位同样严格（夜 ≠ 夜兰，落进裸词）', a.chars.length === 1 && a.tagBare === '夜')
@@ -61,9 +89,8 @@ check('严格：同一角色的包含式写法不再命中（岩 不进 chars，
   a.chars.length === 1 && a.tagBare === '岩')
 
 a = parseRankArgs('奇偶')
-check('严格：跨角色共用别名 → 记歧义候选、不猜',
-  a.chars.length === 0 && a.ambiguous.length === 1 &&
-  a.ambiguous[0].keyword === '奇偶' && a.ambiguous[0].candidates.length === 2)
+check('严格：Atlas 不认的词进 unknown、不猜（候选提示由 app 层给）',
+  a.chars.length === 0 && a.unknown.includes('奇偶'))
 
 // ---- 主C 后缀（2026-12-17：多角色时第一位默认就是主C，显式写会标记出来用于提示） ----
 a = parseRankArgs('胡桃 主C')

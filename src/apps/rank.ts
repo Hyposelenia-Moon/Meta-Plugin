@@ -101,19 +101,8 @@ export class MetaRank extends plugin {
     const args = parseRankArgs(rawText)
 
     /*
-     * 别名歧义（2026-12-17 用户定：**不猜**，与角色攻略 `matchCharacter()` 同一口径）
-     *
-     * 严格匹配只认标准名/别名全等；万一跨角色共用同一别名（实测 `奇偶` / `manekina` → 奇偶男/奇偶女），
-     * 直接把候选列出来让用户写完整名，不静默取一个。
-     */
-    if (args.ambiguous.length) {
-      const lines = args.ambiguous.map(a => `「${a.keyword}」匹配到多个角色：${a.candidates.join(' / ')}`)
-      await e.reply(`[Meta] ${lines.join('\n')}\n请使用完整角色名重试`)
-      return true
-    }
-
-    /*
-     * 严格匹配后，子串/错字不再被猜成某个角色（用户 2026-12-17 定）。
+     * 严格匹配（2026-12-17 用户定）：子串/错字不再被猜成某个角色；别名由 Atlas 别名门面裁决
+     * （2026-12-20：本地别名表已移除，`AliasRes` 统一问 Atlas）。
      * 第一个词认不出角色、但**能给出相近候选**时明确提示，别静默退回全库榜单
      * （`#DPS 神里` / `#DPS 桃` 这类输入最常见）。给不出候选的（`#DPS 总伤杯S3.N`）仍走原逻辑。
      */
@@ -125,7 +114,6 @@ export class MetaRank extends plugin {
         return true
       }
     }
-
     /*
      * 2026-10-27 用户定（命令面拆成三种形态）：
      *   ① 带角色、不带金数 → 角色各金档视图（**不变**，最多 41 行）；

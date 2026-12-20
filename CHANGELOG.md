@@ -6,6 +6,27 @@
 
 约定：**中等及以上的代码改动**（新增或改变用户可见行为、接口、数据结构、套件数）必须在同一轮升 `package.json` 的 `version`，并在本文件顶部加一节；只改注释、错别字或纯文档时不动版本号。
 
+## 0.4.0
+
+- **别名实现全面改为接入 Atlas**（2026-12-20 用户定：旧实现已过时，全部移除并按其接入文档接）：
+  - 移除本地别名表：`resources/data/characters.json` 的 `alias[]` 字段（349 条）、`CharacterRecord.alias` 类型与 `CharacterIndex` 的别名打分分支；
+  - 移除自解析 miao 别名：`MiaoRes.aliases()` / `resolveName()` / `parseAliasModule()`（Atlas 的别名表已合并 miao 的别名）；
+  - 移除旧门面封装 `AtlasRes.resolveAlias()`（按 `aliasApi.js` 的 mtime+size 做缓存、拿对侧候选的那套）；
+  - 新增 **`src/model/AliasRes.ts`**：动态 import Atlas 的 `modules/aliasApi.js`（模块顶层 await 完成加载，之后同步查询），
+    调 `resolveCanonical(name, 'gi', { type })` 拿规范名，结果按 `getAliasVersion()` 缓存并随版本号失效；不挂自己的 watcher；
+    **Atlas 不可用 / 抛错时降级为只认标准名**（返回空结构，不抛错、不影响主功能）；
+  - `CharacterIndex`（`candidates / findCharacterExact / memberIs`）、`teamView.exactCharacter`、`characterResolver` 全部改走 `AliasRes`；
+  - `characterResolver.matchCharacter()` 的注入源简化为 `{ names, canonical }`（原 `atlas` + `miaoAliases` 两条通道去掉）；
+  - 删除 `parseRankArgs.ambiguous` 与 `apps/rank.ts` 的「匹配到多个角色」分支（Atlas 的 `resolveCanonical` 只给单一规范名；
+    Atlas 不认的词走 `unknown` → 现有「没有找到角色…可能是…」相近候选提示）；`#DPS 桃` / `#DPS 神里` 现在按 Atlas 别名表正常解析。
+- 测试：`_helper.mjs` 自动探测 Atlas（`META_ATLAS_DIR` → 同级 `Atlas-Plugin` → 常见 bot 路径，需 `yaml` 可解析）并在 import 前设置环境变量；
+  Atlas 不在场时仅别名断言跳过（`⏭`）。`atlas-entity` 1b 段改写为 `AliasRes` 契约测试（`resolveCanonical` 透传、版本号缓存失效、缺失/抛错降级）；
+  `character-resolver` / `miao-res` 去掉旧别名断言；`query-args` / `dps-apps` / `mhydps-parity` 按 Atlas 语义更新并修掉 B23；
+  其余涉及别名的套件加 `hasAtlasAlias` 守卫；`weapon-gold` / `grade-entry` 补显式 `process.exit`（Atlas 热更新 watcher 会保持事件循环）。
+- 文档同步：`AGENTS.md`、`README.md`、`NOTICE.md`、`docs/功能与命令.md`、`docs/架构.md`、`docs/测试.md`、
+  `docs/待办与规划.md`、`docs/数据-角色字段.md`；`resources/data/characters.json` 去掉 `alias[]`。
+- ⚠ 行为变化：本地别名表里 Atlas 没有的别名（旧 `characters.json` 的 `ht` / `登` / `班` 等）不再命中；`空` / `荧` 按 Atlas 规范名为独立词。
+
 ## 0.3.3
 
 - 多角色筛选时**第一位默认就是主C**（2026-12-17 用户定）：`#DPS 胡桃 行秋` = 胡桃在阵容第一位 且 行秋也在队里，**不需要**写 `主C`。

@@ -11,19 +11,23 @@
   1. `resources/codex/codex.html`（攻略页）**沿用 miao 的角色图鉴页版式与类名**，通过框架注入的
      `{{_miao_path}}` / `{{extend elemLayout}}` 在**运行时**引用 miao 的样式（`common/tpl.css`、
      `character/profile-detail.css`、`wiki/character-wiki.css`）、字体与图标；本仓库**不复制也不再分发**其 CSS 与字体。
-  2. 角色立绘 / 命座 / 天赋 / 武器 / 圣遗物图标与**别名**解析（`src/model/MiaoRes.ts`）。
+  2. 角色立绘 / 命座 / 天赋 / 武器 / 圣遗物图标解析（`src/model/MiaoRes.ts`）。别名不再由本插件解析 `miao-plugin` 的 `alias.js`（2026-12-20 起统一走 Atlas 别名门面，见下）。
   3. 练度查询页复用 miao 的面板模型渲染（`src/model/MiaoPanel.ts`：动态 import 其 `models` 与 `Format`）。
 - **许可**：MIT License，Copyright (c) 2023 Yoimiya（上游 [yoimiya-kokomi/miao-plugin](https://github.com/yoimiya-kokomi/miao-plugin)）。
   常见部署为 **AxiuCN 维护的 fork 改版**（其 README 首段声明）。
 - **依赖关系**：miao-plugin 是本插件的**必需依赖**。缺失时攻略页失去样式，但插件不会报错（状态页会显示资源来源）。
 - **边界**：只**读取** miao 的模型与资源，不修改、不复制其资产；用户的取数凭据（cookie / token）始终留在 miao 自己的配置里。
 
-## 2. Atlas-Plugin —— v2 行构造器（移植）
+## 2. Atlas-Plugin —— 别名门面、v2 行构造器（移植）
 
-- **用途**：`scripts/lib/v2-sections.mjs` 的 v2 → sections 行构造器
-  （`v2WeaponRows` / `v2ArtifactRows` / `v2TalentRows` / `v2PanelRows` / `v2ConstellationRows` / `v2TeamRows`
-  及 `gapSeps` / `rankItem` / `inlineLabel` / `splitTop` / `isBlankText` 等辅助）
-  **移植自** `Atlas-Plugin` 的 `model/codexIndex/parse.js`。
+- **用途**：
+  - 别名解析：2026-12-20 起通过其正式公共门面 `modules/aliasApi.js` 接入（`src/model/AliasRes.ts`，调
+    `resolveCanonical()` + `getAliasVersion()`；动态 import；Atlas 缺失时降级为只认标准名）。Atlas 的别名表
+    合并了 miao / miao 自定义 / Atlas 预设 / 用户自定义四层；本插件不再维护本地别名表。
+  - `scripts/lib/v2-sections.mjs` 的 v2 → sections 行构造器
+    （`v2WeaponRows` / `v2ArtifactRows` / `v2TalentRows` / `v2PanelRows` / `v2ConstellationRows` / `v2TeamRows`
+    及 `gapSeps` / `rankItem` / `inlineLabel` / `splitTop` / `isBlankText` 等辅助）
+    **移植自** `Atlas-Plugin` 的 `model/codexIndex/parse.js`。
 - **许可与授权**：Atlas-Plugin 作者 AxiuCN；经作者同意复用其插件内部模块（其口径：给出必要理由即可导出/适配）。
 - **验证**：`test/codex-parity.test.mjs` 对抽样角色与 Atlas 同名实现逐字段对照（开发机存在 Atlas 时全库 131/131 一致）。
 

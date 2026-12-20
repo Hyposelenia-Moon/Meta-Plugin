@@ -1,9 +1,8 @@
 /**
  * Atlas-Plugin 适配层（**可选依赖**：缺失或异常必须降级，绝不报错）
  *
- * 别名走正式公共门面 `modules/aliasApi.js`，动态 import + 探测；
- * 不 import 内部实现，不写 Atlas 数据；导入或调用异常只返回空候选。
- * 双向候选由调用方按本仓库标准角色集合裁决，不能直接采用 primary。
+ * 别名门面已拆到 `AliasRes.ts`（2026-12-20：全部别名按 Atlas 接入，本文件不再处理别名）；
+ * 本文件只负责**图鉴实体与图标**（Hesperides 产物）。
  *
  * 图标 / 实体信息读 Atlas 现行采集引擎 **Hesperides** 的产物
  * （`<Atlas>/tool/Hesperides/Hesperides/data`，由 Atlas 执行「#图鉴初始化」生成）：
@@ -109,12 +108,6 @@ export class AtlasRes {
   /** 圣遗物套装索引缓存（套装名 → 记录文件与图标 key） */
   private artifactCache: Map<string, { file: string, iconKey: string }> | null = null
 
-  /** 别名结果的版本化小缓存：`aliasApi.js` 的 mtime+size 变了才整体失效 */
-  private readonly aliasCache = new Map<string, string[]>()
-
-  /** 上一次读到的 `aliasApi.js` 版本戳 */
-  private aliasEpoch = ''
-
   constructor (root: string = defaultAtlasRoot()) {
     this.root = root
   }
@@ -140,49 +133,6 @@ export class AtlasRes {
   /** 是否有可用的 Atlas 能力（导入落地前只表示"在场"，不表示能取到数据） */
   available (): boolean {
     return this.present
-  }
-
-  /**
-   * 只载入正式公共门面
-   *
-   * 结果做**版本化小缓存**：`aliasApi.js` 的 mtime+size 不变就复用，
-   * 文件被 Atlas 更新时整体清空。批量渲染（榜单几十个角色）时，
-   * 同名只真正调用 Atlas 一次，不会每个头像都走一遍 ESM 导入 + 别名表查询。
-   */
-  async resolveAlias (name: string): Promise<string[]> {
-    const key = String(name ?? '').trim()
-    if (!key) return []
-    try {
-      const file = path.join(this.root, 'modules', 'aliasApi.js')
-      const stamp = this.aliasStamp(file)
-      if (!stamp) return []
-      if (stamp !== this.aliasEpoch) {
-        this.aliasCache.clear()
-        this.aliasEpoch = stamp
-      }
-      const hit = this.aliasCache.get(key)
-      if (hit) return hit
-      const api = await import(pathToFileURL(file).href)
-      if (typeof api.resolveAlias !== 'function') return []
-      const result = await api.resolveAlias(key, 'gi')
-      const list = Array.isArray(result?.candidates)
-        ? [...new Set(result.candidates.filter((v: unknown): v is string => typeof v === 'string' && !!v.trim()))] as string[]
-        : []
-      this.aliasCache.set(key, list)
-      return list
-    } catch {
-      return []
-    }
-  }
-
-  /** `aliasApi.js` 的版本戳（mtime + size；文件缺失返回空串） */
-  private aliasStamp (file: string): string {
-    try {
-      const st = fs.statSync(file)
-      return `${st.mtimeMs}|${st.size}`
-    } catch {
-      return ''
-    }
   }
 
   /**

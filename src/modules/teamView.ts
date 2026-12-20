@@ -9,6 +9,7 @@
  */
 import { characters, findCharacter } from '../model/CharacterIndex.js'
 import type { CharacterRecord } from '../model/CharacterIndex.js'
+import { aliasRes } from '../model/AliasRes.js'
 import { hasAvatar } from '../model/AvatarStore.js'
 import { characterFace } from '../model/IconResolver.js'
 import { miaoFileUrl } from '../model/MiaoRes.js'
@@ -101,7 +102,7 @@ export function tagViews (team: { tags?: string[], confirm?: boolean }): string[
 /** 五星武器精炼合计上限：精1..精5 × 4 人 */
 export const MAX_WEAPON_GOLD = 20
 
-/** 归一化命中表（别名也算，`memberIs` 的语义；惰性建一次） */
+/** 归一化命中表（只按标准名；别名走 Atlas 门面） */
 let charIndexCache: { count: number, map: Map<string, CharacterRecord> } | null = null
 
 function indexOfCharacters (): Map<string, CharacterRecord> {
@@ -109,10 +110,8 @@ function indexOfCharacters (): Map<string, CharacterRecord> {
   if (!charIndexCache || charIndexCache.count !== list.length) {
     const map = new Map<string, CharacterRecord>()
     for (const record of list) {
-      for (const key of [record.name, ...(record.alias || [])]) {
-        const k = String(key ?? '').trim().toLowerCase()
-        if (k && !map.has(k)) map.set(k, record)
-      }
+      const k = String(record.name ?? '').trim().toLowerCase()
+      if (k && !map.has(k)) map.set(k, record)
     }
     charIndexCache = { count: list.length, map }
   }
@@ -120,14 +119,20 @@ function indexOfCharacters (): Map<string, CharacterRecord> {
 }
 
 /**
- * 榜单成员名 → 角色记录，只认**精确命中**（正式名或别名归一化全等）
+ * 成员名 → 角色记录，只认**精确命中**（正式名，或经 Atlas 别名解析出的规范名）
  *
+ * 别名（2026-12-20）改走 Atlas 门面：本函数同步，`aliasRes.canonicalOf()` 同步可用。
  * 旅行者的变体名（`旅行者·风` 之类）先剥成 `旅行者` 再查。
  */
 export function exactCharacter (name: unknown): CharacterRecord | null {
-  const base = String(name ?? '').split('·')[0].trim().toLowerCase()
-  if (!base) return null
-  return indexOfCharacters().get(base) || null
+  const raw = String(name ?? '').trim()
+  if (!raw) return null
+  const base = raw.split('·')[0].trim()
+  const key = base.toLowerCase()
+  const byName = indexOfCharacters().get(key)
+  if (byName) return byName
+  const canonical = aliasRes.canonicalOf(base, 'character').canonical
+  return canonical ? indexOfCharacters().get(canonical.toLowerCase()) || null : null
 }
 
 /**

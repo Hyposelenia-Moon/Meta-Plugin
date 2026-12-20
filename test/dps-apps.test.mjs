@@ -11,7 +11,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, ensureTmp, libDir, pluginRoot, readJson, readText } from './_helper.mjs'
+import { createChecks, ensureTmp, hasAtlasAlias, libDir, pluginRoot, readJson, readText, recordSkip } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('#DPS apps（阶段 4.5）')
 
@@ -138,20 +138,31 @@ for (const name of STRUCTURE_APPS) {
     /if \(args\.char\) return await this\.replyCharTiers/.test(src))
 }
 
-// ---------- 8. 别名严格匹配与提示（2026-12-17） ----------
+// ---------- 8. 角色名严格匹配与 Atlas 别名（2026-12-17 / 2026-12-20） ----------
 {
   const src = readText(path.join(pluginRoot, 'src', 'apps', 'rank.ts'))
-  ok('rank: 歧义时提示候选、不猜', /args\.ambiguous\.length/.test(src) && /匹配到多个角色/.test(src))
   ok('rank: 认不出但能给出相近候选时明确提示', /没有找到角色/.test(src) && /searchCharacters/.test(src))
   ok('rank: 提示文案面向使用者（不带配置键/路径）',
     !/modules\.|config\/|\.yaml/.test((src.match(/没有找到角色[\s\S]{0,200}/) || [''])[0]))
 
-  // 解析层：严格匹配（标准名 / 别名全等），子串不猜
+  // 别名实现：本地别名表 / miao 别名解析全部移除，统一走 AliasRes（Atlas 门面）
+  const charIndexSrc = readText(path.join(pluginRoot, 'src', 'model', 'CharacterIndex.ts'))
+  ok('CharacterIndex: 不再读本地 alias[] 字段', !/record\.alias/.test(charIndexSrc))
+  ok('CharacterIndex: 别名走 AliasRes（Atlas 门面）', /aliasRes\.canonicalOf\(/.test(charIndexSrc))
+  ok('AliasRes: 走 Atlas 的 resolveCanonical 契约', /resolveCanonical/.test(readText(path.join(pluginRoot, 'src', 'model', 'AliasRes.ts'))))
+  ok('MiaoRes: 不再自己解析 miao alias.js', !/parseAliasModule|aliases \(kind/.test(readText(path.join(pluginRoot, 'src', 'model', 'MiaoRes.ts'))))
+
+  // 解析层：严格匹配（标准名 / Atlas 规范名），子串不猜
   const QA = await import(pathToFileURL(path.join(libDir, 'modules', 'queryArgs.js')).href)
-  ok('parseRankArgs: 精确别名可用', QA.parseRankArgs('火神').chars[0] === '火神')
-  ok('parseRankArgs: 子串不再猜成角色', QA.parseRankArgs('桃').chars.length === 0)
-  ok('parseRankArgs: 跨角色共用别名记进 ambiguous',
-    QA.parseRankArgs('奇偶').ambiguous.length === 1)
+  if (hasAtlasAlias) {
+    ok('parseRankArgs: Atlas 别名可用（火神）', QA.parseRankArgs('火神').chars[0] === '火神')
+    ok('parseRankArgs: Atlas 别名可用（桃 / 神里）',
+      QA.parseRankArgs('桃').chars[0] === '桃' && QA.parseRankArgs('神里').chars[0] === '神里')
+  } else {
+    recordSkip('Atlas 别名门面不在场：跳过别名解析断言（只认标准名）')
+  }
+  ok('parseRankArgs: 子串不再猜成角色（胡）', QA.parseRankArgs('胡').chars.length === 0)
+  ok('parseRankArgs: Atlas 不认的词进 unknown、不猜', QA.parseRankArgs('奇偶').unknown.includes('奇偶'))
 }
 
 const bad = report()

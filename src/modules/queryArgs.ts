@@ -50,12 +50,6 @@ export interface RankArgs {
   mainOnlyExplicit?: boolean
   page: number
   unknown: string[]
-  /**
-   * 别名歧义（跨角色共用同一别名，如 `奇偶` / `manekina`）
-   *
-   * 严格匹配下**不猜**：由 `apps/rank.ts` 提示用户写完整角色名（与角色攻略同一口径）。
-   */
-  ambiguous: Array<{ keyword: string, candidates: string[] }>
 }
 
 /** 危战榜参数（多出 版本 / 首领 / 档位） */
@@ -151,28 +145,20 @@ export function parseRankArgs (text: unknown): RankArgs {
     cleanOnly: false,
     mainOnly: false,
     page: 1,
-    unknown: [],
-    ambiguous: []
+    unknown: []
   }
 
   /**
    * 收一个角色名（2026-12-17：多角色同时筛选，全部命中）
    *
-   * **严格匹配**（标准名或别名全等，用户 2026-12-17 定）：不猜前缀/子串 ——
-   * 否则 `#DPS 胡桃 夜` 会把「夜」当夜兰、`#DPS 神里` 会静默猜成绫华。
-   * 跨角色共用同一别名（`奇偶` / `manekina`）时记进 `ambiguous`，由 app 层提示写完整名。
+   * **严格匹配**（标准名，或 Atlas 解析出的规范名，用户 2026-12-17 定）：不猜前缀/子串 ——
+   * 别名由 Atlas 别名门面裁决（`AliasRes`），本模块不再维护别名表。
    *
-   * ⚠ `chars` 存**原始写法**（与 `char` 的历史语义一致）：同一角色换个写法（胡桃 / ht）只留第一个。
+   * ⚠ `chars` 存**原始写法**（与 `char` 的历史语义一致）：同一角色换个写法（胡桃 / 阿修）只留第一个。
    */
   const addChar = (name: string): void => {
     const raw = String(name || '').trim()
     const hit = findCharacterExact(raw)
-    if (hit.candidates.length > 1) {
-      if (!args.ambiguous.some(a => a.keyword === raw)) {
-        args.ambiguous.push({ keyword: raw, candidates: hit.candidates.map(c => c.name) })
-      }
-      return
-    }
     if (!hit.record) return
     const dup = args.chars.some(c => findCharacterExact(c).record?.name === hit.record!.name)
     if (dup) return
@@ -180,11 +166,8 @@ export function parseRankArgs (text: unknown): RankArgs {
     args.char = args.chars[0] || ''
   }
 
-  /** 这个 token 能不能当角色（唯一命中或歧义候选） */
-  const isCharToken = (token: string): boolean => {
-    const hit = findCharacterExact(token)
-    return !!hit.record || hit.candidates.length > 0
-  }
+  /** 这个 token 能不能当角色（标准名或 Atlas 规范名命中） */
+  const isCharToken = (token: string): boolean => !!findCharacterExact(token).record
 
   for (const token of tokenize(text)) {
     const kv = token.match(KV_RE)

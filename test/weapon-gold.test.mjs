@@ -12,7 +12,7 @@
  */
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, libDir } from './_helper.mjs'
+import { createChecks, hasAtlasAlias, libDir, recordSkip } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('金数拆分（武器精炼反推）')
 
@@ -29,11 +29,16 @@ push('五星武器精炼合计上限 20', TV.MAX_WEAPON_GOLD, 20)
 
 // ---------- 2. 角色精确命中（正式名 / 别名 / 旅行者变体） ----------
 push('正式名：胡桃', TV.exactCharacter('胡桃')?.name, '胡桃')
-push('别名：火神 → 玛薇卡', TV.exactCharacter('火神')?.name, '玛薇卡')
 push('旅行者变体：旅行者·风 → 旅行者', TV.exactCharacter('旅行者·风')?.name, '旅行者')
-push('别名：爷 → 旅行者', TV.exactCharacter('爷')?.name, '旅行者')
 push('查不到的角色 → null', TV.exactCharacter('这个角色不存在'), null)
 push('空名 → null', TV.exactCharacter(''), null)
+if (hasAtlasAlias) {
+  // 2026-12-20：别名由 Atlas 别名门面裁决（本插件不再维护本地别名表）
+  push('别名：火神 → 玛薇卡', TV.exactCharacter('火神')?.name, '玛薇卡')
+  push('别名：爷 → 旅行者', TV.exactCharacter('爷')?.name, '旅行者')
+} else {
+  recordSkip('Atlas 别名门面不在场：跳过角色别名精确命中断言（只认标准名）')
+}
 
 // ---------- 3. 角色金：五星 1+命座、四星与旅行者 0 ----------
 push('五星 C0 → 1 金', TV.characterGold('胡桃', 0), 1)
@@ -112,4 +117,5 @@ const raidRow = { rank: 1, speedText: '6.2', cost: 9, limitcost: 9, normalcost: 
 const raidText = FT.entryText({ row: raidRow, rank: 1, total: 1, fetchedAt: 0 }, 'raid')
 ok('危战文本不带拆分后缀', /9金（限9\/常0）/.test(raidText) && !raidText.includes('｜角'), raidText)
 
-report()
+const bad = report()
+process.exit(bad ? 1 : 0)

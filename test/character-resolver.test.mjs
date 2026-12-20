@@ -1,4 +1,4 @@
-/** 角色别名与攻略预设入口契约：离线、可注入候选，不依赖 Atlas 实装。 */
+/** 角色别名（Atlas 门面）与攻略预设入口契约：离线、可注入候选，不依赖 Atlas 实装。 */
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,35 +11,45 @@ const load = file => import(pathToFileURL(path.join(root, file)).href)
 const { matchCharacter } = await load('modules/characterResolver.js')
 const { parseSuffixQuery } = await load('modules/branches.js')
 const { isCodexCommand } = await load('components/constants.js')
-const { AtlasRes } = await load('model/AtlasRes.js')
+const { AliasRes } = await load('model/AliasRes.js')
 const { CodexStore } = await load('model/CodexStore.js')
 const { listGuidePresets, selectGuidePreset } = await load('modules/guidePresets.js')
-const sources = (atlas = async () => [], miaoAliases = () => ({})) => ({
-  names: ['芙宁娜', '胡桃', '神里绫华', '神里绫人'], atlas, miaoAliases
+/** 可注入的 Atlas 规范名源（未命中返回空结构） */
+const emptyHit = { hit: false, canonical: '', origin: '' }
+const sources = (canonical = () => emptyHit) => ({
+  names: ['芙宁娜', '胡桃', '神里绫华', '神里绫人'], canonical
 })
-assert.deepEqual(await matchCharacter(' 芙 宁 娜 ', sources(async () => ['胡桃'])), { name: '芙宁娜', candidates: ['芙宁娜'] })
-assert.equal((await matchCharacter('芙芙', sources(async () => ['水神', '芙宁娜']))).name, '芙宁娜')
-assert.equal((await matchCharacter('芙', sources(async () => ['胡桃']))).name, '胡桃', '精确别名先于唯一包含')
-assert.equal((await matchCharacter('芙', sources(async () => [], () => ({ 胡桃: '芙,桃子' })))).name, '胡桃')
-assert.deepEqual(await matchCharacter('神里', sources()), { name: null, candidates: ['神里绫华', '神里绫人'] })
-assert.deepEqual(await matchCharacter('别名', sources(async () => ['神里绫人', '神里绫华'], () => ({ 胡桃: '别名' }))),
-  { name: null, candidates: ['神里绫华', '神里绫人'] }, '多候选不信primary也不回落猜选')
-assert.equal((await matchCharacter('芙宁', sources(async () => { throw Error('可选插件失败') }))).name, '芙宁娜')
+assert.deepEqual(await matchCharacter(' 芙 宁 娜 ', sources()), { name: '芙宁娜', candidates: ['芙宁娜'] })
+assert.equal((await matchCharacter('芙芙', sources(() => ({ hit: true, canonical: '芙宁娜', origin: 'atlas' })))).name, '芙宁娜')
+assert.equal((await matchCharacter('芙', sources(() => ({ hit: true, canonical: '胡桃', origin: 'atlas' })))).name, '胡桃', 'Atlas 规范名先于唯一包含')
+assert.equal((await matchCharacter('芙', sources(() => { throw Error('可选插件失败') }))).name, '芙宁娜', 'Atlas 抛错回落「唯一包含」')
+assert.deepEqual(await matchCharacter('神里', sources()), { name: null, candidates: ['神里绫华', '神里绫人'] }, '无 Atlas 命中时多候选不猜')
+assert.equal((await matchCharacter('神里', sources(() => ({ hit: true, canonical: '神里绫华', origin: 'atlas' })))).name, '神里绫华', 'Atlas 解析后唯一命中')
+assert.equal((await matchCharacter('芙宁', sources(() => ({ hit: true, canonical: '不存在角色', origin: 'atlas' })))).name, '芙宁娜', 'Atlas 规范名不在标准集合 → 回落唯一包含')
+assert.deepEqual(await matchCharacter('别名', sources(() => ({ hit: true, canonical: '华为', origin: 'atlas' }))), { name: null, candidates: [] })
 for (const text of ['.*', '[', '(', '\\', '^胡桃$']) assert.equal((await matchCharacter(text, sources())).name, null)
-assert.deepEqual(await new AtlasRes(path.join(pluginRoot, 'test/.test-tmp/absent-atlas')).resolveAlias('芙芙'), [])
+
+// AliasRes：Atlas 缺失 → 空结构；fixture（ESM aliasApi）→ resolveCanonical 契约
+const absentAlias = new AliasRes(path.join(pluginRoot, 'test/.test-tmp/absent-atlas'))
+await absentAlias.load()
+assert.equal(absentAlias.available(), false)
+assert.deepEqual(absentAlias.canonicalOf('芙芙'), emptyHit)
 const fixtureBase = path.join(pluginRoot, 'test/.test-tmp')
 fs.mkdirSync(fixtureBase, { recursive: true })
 const atlasFixture = fs.mkdtempSync(path.join(fixtureBase, 'atlas-alias-api-'))
 fs.mkdirSync(path.join(atlasFixture, 'modules'))
-fs.writeFileSync(path.join(atlasFixture, 'modules/aliasApi.js'), `export function resolveAlias(name, game) {
+fs.writeFileSync(path.join(atlasFixture, 'modules/aliasApi.js'), `export function getAliasVersion () { return 1 }
+export function resolveCanonical(name, game) {
   if (game !== 'gi') throw Error('游戏必须为gi');
   if (name === '异常') throw Error('失败回落');
-  return { key: name, candidates: ['水神', '芙宁娜', '芙宁娜'], primary: '水神' };
+  if (name === '芙芙') return { key: name, canonical: '芙宁娜', type: 'character', origin: 'fixture' };
+  return { key: name, canonical: null, type: null, origin: null };
 }`)
-const fixtureAtlas = new AtlasRes(atlasFixture)
-assert.deepEqual(await fixtureAtlas.resolveAlias('芙芙'), ['水神', '芙宁娜'])
-assert.deepEqual(await fixtureAtlas.resolveAlias('异常'), [])
-assert.equal((await matchCharacter('芙芙', sources(name => fixtureAtlas.resolveAlias(name)))).name, '芙宁娜')
+const fixtureAlias = new AliasRes(atlasFixture)
+assert.equal(await fixtureAlias.load(), true)
+assert.deepEqual(fixtureAlias.canonicalOf('芙芙'), { hit: true, canonical: '芙宁娜', origin: 'fixture' })
+assert.deepEqual(fixtureAlias.canonicalOf('异常'), emptyHit)
+assert.equal((await matchCharacter('芙芙', sources(name => fixtureAlias.canonicalOf(name)))).name, '芙宁娜')
 for (const text of ['#芙宁娜攻略 辅助', '#芙芙攻略 辅助', '#芙宁娜攻略 不存在', '#芙宁娜指南 辅助']) {
   assert.ok(isCodexCommand(text), text)
   assert.ok(parseSuffixQuery(text), text)
@@ -72,17 +82,17 @@ appSource = appSource.replace(/(from\s+['"])(\.[^'"]+)(['"])/g,
   (_all, before, rel, after) => before + pathToFileURL(path.resolve(path.dirname(appFile), rel)).href + after)
 const { MetaCodex } = await import('data:text/javascript;base64,' + Buffer.from(appSource).toString('base64'))
 const { codexStore } = await load('model/CodexStore.js')
-const { atlasRes } = await load('model/AtlasRes.js')
+const { aliasRes } = await load('model/AliasRes.js')
 const app = new MetaCodex()
 const original = { listAll: codexStore.listAll, getGuide: codexStore.getGuide, getSignature: codexStore.getSignature,
-  getWeaponTags: codexStore.getWeaponTags, resolveAlias: atlasRes.resolveAlias }
+  getWeaponTags: codexStore.getWeaponTags, canonicalOf: aliasRes.canonicalOf }
 let currentGuide = guide
 let page = null
 codexStore.listAll = () => ['芙宁娜']
 codexStore.getGuide = () => currentGuide
 codexStore.getSignature = () => null
 codexStore.getWeaponTags = () => ({})
-atlasRes.resolveAlias = async () => ['芙宁娜']
+aliasRes.canonicalOf = () => ({ hit: true, canonical: '芙宁娜', origin: 'fixture' })
 app.replyPage = async (_e, view, notes) => { page = { view, notes }; return true }
 const query = async msg => {
   page = null
@@ -121,6 +131,7 @@ try {
   codexStore.getGuide = original.getGuide
   codexStore.getSignature = original.getSignature
   codexStore.getWeaponTags = original.getWeaponTags
-  atlasRes.resolveAlias = original.resolveAlias
+  aliasRes.canonicalOf = original.canonicalOf
 }
 console.log('角色解析与攻略预设契约通过')
+process.exit(0)
