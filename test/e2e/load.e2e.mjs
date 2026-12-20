@@ -13,7 +13,7 @@ export const meta = {
 }
 
 /** 期望注册的 app（对应 `src/apps/*.ts`，`index.ts` 逐个 import） */
-const EXPECTED_APPS = ['admin', 'codex', 'grade', 'help', 'raidTiers', 'rank', 'status']
+const EXPECTED_APPS = ['admin', 'codex', 'grade', 'help', 'raidTiers', 'rank', 'status', 'teamDamage']
 
 export default async function ({ framework }) {
   // 等启动日志走完：`startup.ts` 打印完攻略数据、各 app 逐个载入后才有「载入完成」
