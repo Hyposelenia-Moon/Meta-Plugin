@@ -1,8 +1,10 @@
 /**
- * 启动编排：只载入磁盘缓存、不发网络请求，缓存缺失/损坏都不能阻断插件加载
+ * 启动编排（2026-12-20 起：实时云端模式，不再载入榜单缓存）
  *
- * 用注入的 load/log 跑，不碰真实磁盘：这条路径错了会导致整个插件加载失败，
- * 而它原本最容易踩的坑就是「启动时去打网络」。
+ * 钉住：
+ *   1. 启动只检查攻略数据、不发网络、不读榜单缓存；
+ *   2. `loaded/dpsLoaded/teams/teams2/fetchedAt` 字段保留为兼容值（false / 0）；
+ *   3. 攻略数据失败只告警不抛错，不阻断插件加载。
  */
 import { checker, installFrameworkStubs, mod, requireDeps } from './_helper.mjs'
 
@@ -20,26 +22,24 @@ const log = {
   error: (m) => messages.push(String(m))
 }
 
-// ---- 有缓存 ----
-let ret = initStore({ load: () => ({ teams: 1394, teams2: 594, fetchedAt: Date.now() }), log })
-check('返回载入结果', ret.loaded === true && ret.teams === 1394 && ret.teams2 === 594)
-check('打印条数', messages.some(m => m.includes('DPS 1394 条') && m.includes('危战榜 594 条')), messages.join(' | '))
+// ---- 正常启动：不再载入榜单缓存，只提示实时模式 ----
+let ret = initStore({ log })
+check('返回 codex 字段', ret.codex === true && typeof ret.codexFilled === 'number' && typeof ret.codexTotal === 'number')
+check('不再载入榜单缓存：loaded=false、teams/teams2=0、fetchedAt=0',
+  ret.loaded === false && ret.dpsLoaded === false && ret.teams === 0 && ret.teams2 === 0 && ret.fetchedAt === 0)
+check('打印攻略数据就位', messages.some(m => m.includes('攻略数据就位')), messages.join(' | '))
+check('打印实时云端模式提示', messages.some(m => m.includes('实时云端模式')), messages.join(' | '))
+check('没有旧的本地缓存日志', !messages.some(m => m.includes('本地缓存') || m.includes('暂无本地缓存')), messages.join(' | '))
 
-// ---- 无缓存 ----
+// ---- 重复调用幂等 ----
 messages.length = 0
-ret = initStore({ load: () => ({ teams: 0, teams2: 0, fetchedAt: 0 }), log })
-check('无缓存仍算载入成功', ret.loaded === true)
-check('提示首次会惰性拉取', messages.some(m => m.includes('暂无本地缓存')), messages.join(' | '))
+ret = initStore({ log })
+check('重复调用结果一致', ret.loaded === false && ret.teams === 0 && ret.teams2 === 0)
 
-// ---- 损坏缓存 ----
-messages.length = 0
-ret = initStore({ load: () => { throw new Error('缓存文件损坏') }, log })
-check('损坏时返回 loaded:false', ret.loaded === false && ret.teams === 0)
-check('损坏时给出告警而不抛错', messages.some(m => m.includes('缓存文件损坏')), messages.join(' | '))
-
-// ---- 默认依赖：注入的 load 不被调用之外的路径碰到 ----
-messages.length = 0
-ret = initStore({ load: () => ({ teams: 0, teams2: 0, fetchedAt: 0 }), log })
-check('重复调用幂等', ret.teams === 0 && ret.teams2 === 0)
+// ---- 攻略数据读取失败：不阻断 ----
+// 这里通过从外部制造异常不易（info 只读 codexStore），保留「initStore 不抛错」断言
+let threw = false
+try { initStore({ log }) } catch { threw = true }
+check('initStore 不抛错', !threw)
 
 finish()

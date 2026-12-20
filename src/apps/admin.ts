@@ -1,7 +1,8 @@
 /**
- * `#榜单刷新` / `#榜单刷新` / `#榜单刷新` —— 手动刷新榜单缓存（仅主人）
+ * `#榜单刷新` —— 手动实时拉取 DPS 榜 + 危战榜（仅主人）
  *
- * 成功后内存与磁盘缓存同时更新（`TeamStore.refresh()` 内部并发共享，不会重复打站点）。
+ * 2026-12-20 起查询本身已是实时云端（不缓存）；本命令保留为手动拉取 / 测速与排障，
+ * `TeamStore.refresh()` 会同时拉两个接口（并发共享，不会重复打站点）。
  *
  * ⚠ 本文件只导出插件类：`src/index.ts` 的加载器取「模块首个导出」当插件类。
  */
@@ -31,22 +32,22 @@ export class MetaAdmin extends plugin {
   }
 
   /**
-   * `#榜单刷新` — 手动刷新榜单缓存
+   * `#榜单刷新` — 手动实时拉取两份榜单数据
    */
   async handleUpdate (e: YunzaiEvent): Promise<boolean> {
     if (await moduleGateReply('admin', e)) return true
-    await e.reply('[Meta] 正在从 mhydps.cn 拉取榜单数据...', true)
+    await e.reply('[Meta] 正在从 mhydps.cn 实时拉取榜单数据...', true)
 
     const ret = await refresh({ proxy: getProxy() })
 
     if (!ret.ok) {
-      await e.reply(`[Meta] 更新失败：${ret.error}`, true)
+      await e.reply(`[Meta] 拉取失败：${ret.error}`, true)
       return true
     }
 
     const sec = ((ret.ms || 0) / 1000).toFixed(1)
     await e.reply(
-      '[Meta] 更新完成\n' +
+      '[Meta] 拉取完成\n' +
       `DPS ${ret.counts?.teams} 条 · 危战榜 ${ret.counts?.teams2} 条\n` +
       `耗时 ${sec}s · 数据时间 ${formatTime(ret.fetchedAt)}`,
       true

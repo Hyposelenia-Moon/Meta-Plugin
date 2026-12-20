@@ -135,7 +135,10 @@ export async function queryCharDps (
   const character = resolved.character
   if (!character) return { ok: false, error: `没有找到角色「${char}」`, suggestions: [] }
 
-  const fresh = await ensureFresh(opts)
+  const fresh = await ensureFresh({ ...opts, need: 'teams' })
+  if (!fresh.ok) {
+    return { ok: false, error: `实时拉取榜单数据失败：${fresh.error || '未知错误'}` }
+  }
   const { teams } = getSnapshot()
 
   // 标签与榜单同一口径（显式原样、裸词核实），筛选与副标题摘要都用这一份
@@ -162,8 +165,8 @@ export async function queryCharDps (
     tierCount: tiered.tiers.length,
     droppedTiers: tiered.droppedTiers,
     fetchedAt: info.fetchedAt,
-    stale: info.stale,
-    refreshed: fresh.refreshed,
+    stale: false,
+    refreshed: true,
     subtitle,
     tags
   }
@@ -243,7 +246,10 @@ export async function queryCostTiers (
   q: RankFilters = {},
   opts: QueryOptions & { perTier?: number, maxTiers?: number } = {}
 ): Promise<CostTiersResult | QueryFailure> {
-  const fresh = await ensureFresh(opts)
+  const fresh = await ensureFresh({ ...opts, need: 'teams' })
+  if (!fresh.ok) {
+    return { ok: false, error: `实时拉取榜单数据失败：${fresh.error || '未知错误'}` }
+  }
   const { teams } = getSnapshot()
 
   const tags = resolveTags(teams, q)
@@ -267,8 +273,8 @@ export async function queryCostTiers (
     tierCount: tiered.tiers.length,
     droppedTiers: tiered.droppedTiers,
     fetchedAt: info.fetchedAt,
-    stale: info.stale,
-    refreshed: fresh.refreshed,
+    stale: false,
+    refreshed: true,
     subtitle,
     tags
   }

@@ -7,7 +7,8 @@
  * 夹具用它的 `test/fixtures/*.json`（已复制）。
  *
  * 另外钉住本仓库特有的两点：
- *   - 离线（`networkEnabled: false`）时查询入口**降级不抛错**（返回空结果，由 app 层提示）；
+ *   - 2026-12-20 起榜单数据**实时云端**（无本地缓存）：联网关闭时查询直接失败（不再返回旧数据）；
+ *     套件用注入的 fetcher 返回样例夹具来测成功路径；
  *   - 视频查询的报错文案已按 B15 改成 `#视频` / `#危战视频`。
  */
 import fs from 'node:fs'
@@ -255,19 +256,29 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
 }
 
 
-// ---------- 6. 查询入口：离线降级（不发网络、不抛错） ----------
+// ---------- 6. 查询入口：实时云端（联网关闭直接失败；注入 fetcher 测成功路径） ----------
 {
   const notFound = await RQ.queryRank({ char: '不存在的角色' })
   ok('角色没找到 → ok:false + 候选', notFound.ok === false && Array.isArray(notFound.suggestions))
 
-  const empty = await RQ.queryRank({ char: '胡桃' }, { downloadAvatars: false })
-  ok('离线（无缓存）仍返回结构完整的结果', empty.ok === true && empty.total === 0 && empty.page === 1)
-  ok('副标题写明筛选条件', empty.ok === true && empty.subtitle.includes('胡桃'))
+  // 2026-12-20 起无本地缓存：联网关闭时实时拉取失败，直接报错（不再返回空结果或旧缓存）
+  const offline = await RQ.queryRank({ char: '胡桃' }, { downloadAvatars: false })
+  ok('联网关闭 → 实时拉取失败，ok:false 且错误可读',
+    offline.ok === false && offline.error.includes('实时拉取榜单数据失败') && offline.error.includes('未开启联网查询'),
+    JSON.stringify(offline))
+
+  // 注入 fetcher 模拟云端返回样例夹具
+  TS.setFetcher(async (urlPath) => (urlPath.endsWith('/teams2') ? fixture('teams2.sample.json') : fixture('teams.sample.json')))
+
+  const live = await RQ.queryRank({ char: '胡桃' }, { downloadAvatars: false })
+  ok('注入 fetcher → 实时结果 ok:true 且命中 1 条', live.ok === true && live.total === 1 && live.page === 1)
+  ok('副标题写明筛选条件', live.ok === true && live.subtitle.includes('胡桃'))
+  ok('实时模式 refreshed 恒 true / stale false', live.ok === true && live.refreshed === true && live.stale === false)
 
   // ---------- 2026-12-17：多角色同时筛选（全部命中） ----------
   const multi = await RQ.queryRank({ chars: ['胡桃', '行秋'] }, { downloadAvatars: false })
   ok('多角色查询：结构完整、副标题用 + 连接两人',
-    multi.ok === true && multi.total === 0 && multi.subtitle.includes('胡桃 + 行秋'))
+    multi.ok === true && multi.total === 1 && multi.subtitle.includes('胡桃 + 行秋') && multi.subtitle.includes('首位主C'))
 
   const multiMissing = await RQ.queryRank({ chars: ['胡桃', '不存在的角色'] }, { downloadAvatars: false })
   ok('多角色里任一解析失败 → ok:false + 仍给候选建议',
@@ -288,8 +299,11 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
   ok('名次非正整数 → 报错文案给后缀式示例', r1.ok === false && r1.error.includes('视频1'))
   const r2 = await DQ.findRaidEntry({}, 0)
   ok('危战名次非正整数 → 文案给后缀式示例', r2.ok === false && r2.error.includes('视频3'))
-  const r3 = await RQ.findRankEntry({}, 5, { downloadAvatars: false })
-  ok('无数据时按名次查询 → 明确报"没有任何记录"', r3.ok === false && r3.error.includes('没有任何记录'))
+  const noMatch = await RQ.findRankEntry({ tag: '绝对不存在的标签', tagExplicit: true }, 1, { downloadAvatars: false })
+  ok('无命中时按名次查询 → 明确报"没有任何记录"', noMatch.ok === false && noMatch.error.includes('没有任何记录'))
+  const outOfRange = await RQ.findRankEntry({}, 99, { downloadAvatars: false })
+  ok('名次超出范围 → 明确报错', outOfRange.ok === false && outOfRange.error.includes('名次超出范围'))
+  TS.setFetcher(null)
 }
 
 {

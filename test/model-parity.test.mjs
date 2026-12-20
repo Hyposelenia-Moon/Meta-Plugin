@@ -22,6 +22,8 @@ const tmpRoot = ensureTmp('model-parity')
 const dataDir = path.join(tmpRoot, 'data')
 process.env.META_DATA_DIR = dataDir
 process.env.META_CONFIG_FILE = path.join(tmpRoot, 'config.yaml')
+// 清掉上一次运行可能残留的旧缓存文件（测试目录在多次运行间共享）
+fs.rmSync(dataDir, { recursive: true, force: true })
 fs.mkdirSync(dataDir, { recursive: true })
 fs.writeFileSync(process.env.META_CONFIG_FILE, 'networkEnabled: false\n', 'utf8')
 
@@ -99,59 +101,44 @@ const fixture = (name) => JSON.parse(fs.readFileSync(path.join(pluginRoot, 'test
   ok('危战非数组输入抛错', (() => { try { TS.normalizeTeams2('nope'); return false } catch { return true } })())
 }
 
-// ---------- 4. 磁盘往返 / TTL / 快照 ----------
+// ---------- 4. 实时拉取 / 快照（2026-12-20 起无本地缓存） ----------
 {
   TS.resetStore()
-  // 直接走"手动刷新"之外的路径：把夹具写进缓存文件再 loadFromDisk
+  TS.setFetcher(async (urlPath) => (urlPath.endsWith('/teams2') ? fixture('teams2.sample.json') : fixture('teams.sample.json')))
   const teams = TS.normalizeTeams(fixture('teams.sample.json'))
   const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
-  fs.writeFileSync(path.join(TS.dataDir, 'teams.json'), JSON.stringify(teams), 'utf8')
-  fs.writeFileSync(path.join(TS.dataDir, 'teams2.json'), JSON.stringify(raids), 'utf8')
-  fs.writeFileSync(path.join(TS.dataDir, 'meta.json'), JSON.stringify({ fetchedAt: Date.now(), teams: teams.length, teams2: raids.length, source: 'test' }), 'utf8')
 
-  TS.resetStore()
-  const ret = TS.loadFromDisk()
-  ok('loadFromDisk 返回条数', ret.teams === teams.length && ret.teams2 === raids.length)
+  const fresh = await TS.ensureFresh()
+  ok('ensureFresh 成功（实时拉取）', fresh.ok === true && fresh.refreshed === true)
   const snap = TS.getSnapshot()
   ok('快照带数据', snap.teams.length === teams.length && snap.teams2.length === raids.length)
-  ok('getCounts 与快照一致', TS.getCounts().teams === snap.teams.length)
-  ok('刚写入的缓存不算过期', TS.isStale() === false)
-  const info = TS.cacheInfo()
-  ok('cacheInfo 带 TTL 与新鲜度', typeof info.ttlMinutes === 'number' && info.stale === false && info.ageMs >= 0)
+  ok('getCounts 与快照一致', TS.getCounts().teams === snap.teams.length && TS.getCounts().teams2 === snap.teams2.length)
+  const info = TS.dataInfo()
+  ok('dataInfo 带拉取时间与来源', info.fetchedAt > 0 && info.ageMs >= 0 && info.source.includes('mhydps.cn'))
+  ok('不再写盘：数据目录没有 teams/meta 文件',
+    !fs.existsSync(path.join(TS.dataDir, 'teams.json')) &&
+    !fs.existsSync(path.join(TS.dataDir, 'teams2.json')) &&
+    !fs.existsSync(path.join(TS.dataDir, 'meta.json')))
 
-  // 过期：把 meta 的 fetchedAt 推到很久以前
-  fs.writeFileSync(path.join(TS.dataDir, 'meta.json'), JSON.stringify({ fetchedAt: 1, teams: teams.length, teams2: raids.length, source: 'test' }), 'utf8')
+  TS.setFetcher(async () => { throw new Error('模拟失败') })
   TS.resetStore()
-  TS.loadFromDisk()
-  ok('抓取时间过久 → 判定过期', TS.isStale() === true)
-
-  // 损坏缓存：只告警不抛错
-  fs.writeFileSync(path.join(TS.dataDir, 'teams.json'), '{ 坏 JSON', 'utf8')
-  TS.resetStore()
-  const bad = TS.loadFromDisk()
-  ok('损坏的缓存不抛错、条数为 0', bad.teams === 0)
+  const failed = await TS.ensureFresh()
+  ok('拉取失败返回 ok:false、不抛错', failed.ok === false && failed.error.includes('模拟失败'))
+  ok('失败后快照为空（不返回旧数据）', TS.getSnapshot().teams.length === 0)
+  TS.setFetcher(null)
 }
 
-// ---------- 5. 启动编排（照抄 Mhydps 的 startup-lifecycle 口径） ----------
+// ---------- 5. 启动编排（实时模式不再载入榜单缓存） ----------
 {
   const messages = []
   const log = { info: (m) => messages.push(String(m)), warn: (m) => messages.push(String(m)) }
 
-  let ret = await ST.initStore({ load: () => ({ teams: 1394, teams2: 594, fetchedAt: Date.now() }), log })
-  ok('有缓存：loaded/teams/teams2 正确', ret.loaded === true && ret.teams === 1394 && ret.teams2 === 594)
-  ok('有缓存：打印条数', messages.some(m => m.includes('DPS 1394 条') && m.includes('危战榜 594 条')))
-
-  messages.length = 0
-  ret = await ST.initStore({ load: () => ({ teams: 0, teams2: 0, fetchedAt: 0 }), log })
-  ok('无缓存：仍算载入成功', ret.loaded === true)
-  ok('无缓存：提示惰性拉取', messages.some(m => m.includes('暂无本地缓存')))
-
-  messages.length = 0
-  ret = await ST.initStore({ load: () => { throw new Error('缓存文件损坏') }, log })
-  ok('损坏：loaded=false 且条数为 0', ret.loaded === false && ret.teams === 0)
-  ok('损坏：告警而不抛错', messages.some(m => m.includes('缓存文件损坏')))
-  ok('攻略数据字段同时返回', ret.codex === true && typeof ret.codexFilled === 'number' && typeof ret.codexTotal === 'number')
-  ok('默认 loader 就是真实的 loadFromDisk（未接线占位已移除）', typeof ST.initStore === 'function')
+  const ret = ST.initStore({ log })
+  ok('启动返回 codex 字段', ret.codex === true && typeof ret.codexFilled === 'number' && typeof ret.codexTotal === 'number')
+  ok('实时模式：不再有本地榜单缓存（loaded=false、条数 0）',
+    ret.loaded === false && ret.dpsLoaded === false && ret.teams === 0 && ret.teams2 === 0)
+  ok('日志说明实时云端模式', messages.some(m => m.includes('实时云端模式')))
+  ok('initStore 不再读盘、不会抛错', typeof ST.initStore === 'function')
 }
 
 // ---------- 6. 联网总开关 ----------
@@ -166,7 +153,7 @@ const fixture = (name) => JSON.parse(fs.readFileSync(path.join(pluginRoot, 'test
   } catch (err) {
     msg = String(err?.message || err)
   }
-  ok('联网关闭时 fetchJson 抛清晰错误', msg.includes('暂不联网更新') && !msg.includes('networkEnabled'))
+  ok('联网关闭时 fetchJson 抛清晰错误', msg.includes('无法获取最新数据') && !msg.includes('networkEnabled'))
 
   // 头像下载：关闭时静默跳过（不抛错、不计数）
   const stats = await AS.ensureAvatars(['10000046', '10000002'])

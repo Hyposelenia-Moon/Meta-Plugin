@@ -41,8 +41,8 @@ const metaDamage = {
 const metaStatus = {
   group: '数据与维护',
   list: [
-    { title: '#攻略状态', desc: '数据版本、收录数与缓存情况' },
-    { title: '#meta状态', desc: '缓存、联网与已关闭模块' },
+    { title: '#攻略状态', desc: '数据版本、收录数与数据情况' },
+    { title: '#meta状态', desc: '数据、联网与已关闭模块' },
     { title: '#榜单刷新', desc: '立即重新抓取数据（仅主人）' }
   ]
 }

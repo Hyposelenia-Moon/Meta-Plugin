@@ -83,8 +83,8 @@ const { moduleGateReply, moduleOff } = await load('modules/moduleGate.js')
       C.isModuleEnabled('rank') === false && C.isQueryNetworkEnabled() === false && C.isModuleEnabled('raidTiers') === true)
     fs.writeFileSync(file, 'modules:\n  rank: true\nnetworkEnabled: true\n', 'utf8')
     ok('③ 模块开 + 联网开', C.isModuleEnabled('rank') === true && C.isQueryNetworkEnabled() === true)
-    ok('③ 离线文案说明数据范围，不暴露设置键',
-      C.QUERY_NETWORK_OFF_HINT.includes('已保存的资料') && !C.QUERY_NETWORK_OFF_HINT.includes('networkEnabled'))
+    ok('③ 离线文案说明需开启联网，不暴露设置键',
+      C.QUERY_NETWORK_OFF_HINT.includes('未开启联网查询') && !C.QUERY_NETWORK_OFF_HINT.includes('networkEnabled'))
   } finally {
     if (old === undefined) delete process.env.META_CONFIG_FILE
     else process.env.META_CONFIG_FILE = old

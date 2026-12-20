@@ -1,5 +1,5 @@
 /**
- * `#meta状态` —— 缓存时间、条数、头像缓存与版本信息
+ * `#meta状态` —— 数据模式、条数、头像缓存与版本信息
  *
  *
  * ⚠ 本文件只导出插件类：`src/index.ts` 的加载器取「模块首个导出」当插件类。
@@ -9,7 +9,7 @@ import { proxyHasAuth, proxySafe } from '../components/proxy.js'
 import { COMMANDS, DPS_COPYRIGHT, RULES, SITE_NAME, agoText, formatTime } from '../components/constants.js'
 import { avatarFillStatus, avatarStats } from '../model/AvatarStore.js'
 import { versions } from '../model/CharacterIndex.js'
-import { cacheInfo, getCounts } from '../model/TeamStore.js'
+import { dataInfo, getCounts } from '../model/TeamStore.js'
 import { codexStore } from '../model/CodexStore.js'
 import { atlasRes } from '../model/AtlasRes.js'
 import { miaoRes } from '../model/MiaoRes.js'
@@ -64,7 +64,7 @@ interface StatusData {
   proxy: string
   proxyConfigured: boolean
   proxyAuth: boolean
-  /** 业务查询联网开关（默认关；关着时查询类远程访问一律不发，页面只能出缓存里的数据） */
+  /** 业务查询联网开关（默认关；关着时查询类远程访问一律不发，需要联网的查询会报错） */
   networkEnabled: boolean
   /** 已关闭的模块（功能层；标签串，逗号顿号分隔，空串表示全开） */
   disabledModules: string
@@ -104,7 +104,7 @@ export class MetaStatus extends plugin {
 
   /** 状态数据（图与文本回退共用一份） */
   buildData (master = false): StatusData {
-    const info = cacheInfo()
+    const info = dataInfo()
     const counts = getCounts()
     const proxy = getProxy()
     // 公共页面只回显"是否配置"；主人也只多看到 host:port（凭据一律不显示）
@@ -133,11 +133,11 @@ export class MetaStatus extends plugin {
     return {
       siteName: SITE_NAME,
       title: TITLE,
-      hasData: counts.teams > 0,
-      dataTime: info.fetchedAt ? formatTime(info.fetchedAt) : '尚未抓取',
+      hasData: counts.teams > 0 || counts.teams2 > 0,
+      dataTime: info.fetchedAt ? formatTime(info.fetchedAt) : '尚未查询',
       ageText: info.fetchedAt ? agoText(info.ageMs) : '—',
-      ttlText: `${info.ttlMinutes} 分钟`,
-      staleText: info.stale ? '已过期（下次查询会自动刷新）' : '有效',
+      ttlText: '实时（不缓存）',
+      staleText: '实时云端：每次查询都会重新拉取',
       proxy: proxyShown,
       proxyConfigured: !!proxy,
       proxyAuth: proxyHasAuth(proxy),
@@ -162,27 +162,24 @@ export class MetaStatus extends plugin {
     }
   }
 
-  /** `#meta状态` — 缓存时间、条数、头像缓存与版本信息 */
+  /** `#meta状态` — 数据模式、条数、头像缓存与版本信息 */
   async handleStatus (e: YunzaiEvent): Promise<boolean> {
     if (await moduleGateReply('status', e)) return true
     const master = (e as unknown as { isMaster?: boolean }).isMaster === true
-    const data = this.buildData(master)
-
-    if (!data.hasData) {
-      await e.reply(
-        (master ? '[Meta] 还没有本地数据，请执行 #榜单刷新。' : '[Meta] 暂时没有榜单数据，请稍后再查。')
-      )
+    try {
+      const data = this.buildData(master)
+      return await respond(e, 'status', data as unknown as Record<string, unknown>, () => this.textOf(data))
+    } catch (err) {
+      await e.reply(`[Meta] 状态页生成失败：${(err as Error)?.message || err}`)
       return true
     }
-
-    return await respond(e, 'status', data as unknown as Record<string, unknown>, () => this.textOf(data))
   }
 
   /** 文本回退 */
   textOf (data: StatusData): string {
     return [
       `${data.title}｜${SITE_NAME}`,
-      `数据时间：${data.dataTime}（${data.ageText}）· 缓存有效期 ${data.ttlText} · ${data.staleText}`,
+      `数据时间：${data.dataTime}（${data.ageText}）· 数据模式 ${data.ttlText} · ${data.staleText}`,
       ...data.sources.map(s => `· ${s.name}：${s.count} 条`),
       `· 危战版本：${data.versions}`,
       `· 立绘缓存：${data.avatar.cached}/${data.avatar.total} 张　上次补图：${data.avatarFillText}`,

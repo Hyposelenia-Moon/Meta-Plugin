@@ -1,26 +1,31 @@
 /**
- * TeamStore — 榜单数据的拉取、落盘与内存缓存
+ * TeamStore — 榜单数据的实时拉取（2026-12-20 用户定：改为完全实时，移除本地缓存）
  *
  * 数据源（见 components/constants.ts 的 API_PATH）：
  *   /api/teams   —— DPS 数据库配队收录
  *   /api/teams2  —— 危战榜单
- * 两个接口都是「一次返回全量」，故策略是：落盘 JSON + 内存常驻 + TTL 过期后惰性重拉。
- * 查询路径永远读内存（不阻塞消息处理），只有过期或手动 `#榜单刷新` 时才发网络请求。
+ * 两个接口都是「一次返回全量」。现在的策略是：
+ *   · **每次查询都实时向云端拉取**（只拉当前查询需要的那一个接口：DPS 拉 teams，危战拉 teams2）；
+ *   · **不落盘、不读盘、不做 TTL 缓存**：`out/teams.json` / `out/teams2.json` / `out/meta.json` 不再读写；
+ *   · 拉取失败直接返回错误（不再回退旧快照）—— 状态页 / 失败文案由调用方展示；
+ *   · 同一次进程内同一接口的**并发**请求共享一个 inflight promise（只是避免同时重复打站点，
+ *     不是缓存；下一次查询仍会重新拉取）；
+ *   · 拉到的数据只留在内存快照里给当次查询用（`getSnapshot()`），进程重启即空。
+ *
+ * 立绘缓存仍保留在 `AvatarStore`（`out/avatar/`），`dataDir` 继续由它派生。
+ * `META_DATA_DIR` 仅用于把 `dataDir` 重定向到套件临时目录（回归套件用）。
  */
-import fs from 'node:fs'
 import path from 'node:path'
-import { getDpsCacheTtlMinutes, getDpsTimeoutMs } from '../components/config.js'
-import { API_PATH, CACHE_FILE, SITE_ORIGIN } from '../components/constants.js'
+import { getDpsTimeoutMs } from '../components/config.js'
+import { API_PATH, SITE_ORIGIN } from '../components/constants.js'
 import { outDir } from '../dir.js'
 import { fetchJson } from './MhydpsClient.js'
 
 /**
- * 缓存目录（**未跟踪的 `out/`**）
+ * 运行时数据目录（**未跟踪的 `out/`**）
  *
- * `META_DATA_DIR` 可指向别处：回归套件用它在临时目录里跑缓存读写，不碰仓库里的 `out/`。
- * ⚠ 为什么不是 `data/`：本仓库的 `data/` 是**入库的攻略数据**，运行时往里面写会挡住 bot 侧的
- *   `#更新`（设计文档 §13.1 B14：运行时刻只允许写未跟踪的 `out/` 与 `config/`）。
- *  变量名与导出名沿用 `dataDir`（`AvatarStore` 等下游依赖它）。
+ * 2026-12-20 起本模块不再在这里落盘（DPS/危战数据改为实时云端）；`dataDir` 仍导出给
+ * `AvatarStore`（立绘缓存）派生，`META_DATA_DIR` 仍可重定向（套件用）。
  */
 export const dataDir = process.env.META_DATA_DIR
   ? path.resolve(process.env.META_DATA_DIR)
@@ -64,7 +69,7 @@ export interface RaidRecord {
   members: TeamMember[]
 }
 
-/** 缓存元信息（`meta.json` 与内存同形） */
+/** 数据时间（与内存最后一次实时拉取同步） */
 export interface StoreMeta {
   fetchedAt: number
   teams: number
@@ -72,22 +77,38 @@ export interface StoreMeta {
   source: string
 }
 
-/** 内存快照（`getSnapshot()` 返回的就是这份活对象） */
+/** 内存快照（`getSnapshot()` 返回的就是这份活对象；只含本进程最近一次实时拉取的结果） */
 export interface StoreSnapshot {
   teams: TeamRecord[]
   teams2: RaidRecord[]
   meta: StoreMeta
 }
 
-/** 刷新选项 */
+/** 拉取哪个接口：`both` 用于手动刷新 / 需要两份数据时 */
+export type FetchNeed = 'teams' | 'teams2' | 'both'
+
+/** 拉取选项 */
 export interface RefreshOptions {
   /** 代理地址，默认读配置 */
   proxy?: string
   /** 单次请求超时，默认读配置 */
   timeoutMs?: number
+  /** 需要实时拉取的接口；默认 both（#榜单刷新 用，查询入口会各自指定） */
+  need?: FetchNeed
 }
 
-/** 一次刷新的结果（`ok: false` 时 `error` 为失败原因） */
+/**
+ * 数据 fetcher 形状（可注入）
+ *
+ * 默认实现走 `MhydpsClient.fetchJson`（带 `networkEnabled` 开关、Referer/UA、代理、超时）。
+ * 回归套件通过 `setFetcher()` 注入本地夹具，避免真发网络请求。
+ */
+export type TeamFetcher = (
+  path: string,
+  opts: { proxy?: string, timeoutMs?: number }
+) => Promise<unknown>
+
+/** 一次拉取的结果（ok: false 时 error 为失败原因） */
 export interface RefreshResult {
   ok: boolean
   counts?: { teams: number, teams2: number }
@@ -96,34 +117,47 @@ export interface RefreshResult {
   ms?: number
 }
 
-/** `ensureFresh()` 的结果 */
+/** `ensureFresh()` 的结果（实时模式下 refreshed 恒为 true） */
 export interface FreshResult {
   refreshed: boolean
   ok: boolean
   error?: string
+  ms?: number
 }
 
-/** 缓存状态（状态页与页脚用） */
-export interface CacheInfo {
+/** 数据快照信息（状态页与查询页脚用；不再有 TTL/缓存年龄语义） */
+export interface DataInfo {
   fetchedAt: number
   ageMs: number
-  ttlMinutes: number
-  stale: boolean
   source: string
 }
 
-/** 内存状态 */
+/** 内存状态（仅保存本进程最近一次实时拉取到的数据） */
 const state: StoreSnapshot = {
   teams: [],
   teams2: [],
   meta: { fetchedAt: 0, teams: 0, teams2: 0, source: SITE_ORIGIN }
 }
 
-/** 是否已尝试从磁盘加载 */
-let loaded = false
+/** 依赖注入的 fetcher（套件用；null = 走真实 fetchJson） */
+let fetcherOverride: TeamFetcher | null = null
 
-/** 进行中的刷新（并发调用共享同一次网络请求） */
-let inflight: Promise<RefreshResult> | null = null
+/** 注入 fetcher（回归套件用）；传 null 恢复真实网络实现 */
+export function setFetcher (fn: TeamFetcher | null): void {
+  fetcherOverride = fn
+}
+
+/** 单接口拉取结果 */
+interface FetchOneResult {
+  ok: boolean
+  kind: FetchNeed
+  error?: string
+  ms?: number
+  fetchedAt?: number
+}
+
+/** 进行中的拉取（同一接口并发共享一次请求；本次请求结束即删除，**不是**缓存） */
+const inflight = new Map<FetchNeed, Promise<FetchOneResult>>()
 
 /** 数字兜底 */
 function num (value: unknown): number {
@@ -131,40 +165,9 @@ function num (value: unknown): number {
   return Number.isFinite(n) ? n : 0
 }
 
-/* ---------------- 配置取值 ----------------
- * 取值与夹取口径在 `components/config.ts`（`getDpsCacheTtlMinutes()` / `getDpsTimeoutMs()`），
- * 与合并前 `Mhydps-Plugin/components/config.js` 的同名函数一致。
- */
-
 /** 单次请求超时（毫秒） */
 function timeoutMsFromConfig (): number {
   return getDpsTimeoutMs()
-}
-
-/** 确保缓存目录存在 */
-function ensureDataDir (): void {
-  fs.mkdirSync(dataDir, { recursive: true })
-}
-
-/** 读一个缓存文件，缺失或损坏返回 null */
-function readCache (file: string): unknown {
-  const p = path.join(dataDir, file)
-  if (!fs.existsSync(p)) return null
-  try {
-    return JSON.parse(fs.readFileSync(p, 'utf8')) as unknown
-  } catch (err) {
-    logger?.warn?.(`[Meta] 缓存文件损坏（${file}）：${(err as Error).message}`)
-    return null
-  }
-}
-
-/** 原子写缓存文件 */
-function writeCache (file: string, json: unknown): void {
-  ensureDataDir()
-  const dest = path.join(dataDir, file)
-  const tmp = `${dest}.tmp-${process.pid}-${Date.now()}`
-  fs.writeFileSync(tmp, JSON.stringify(json), 'utf8')
-  fs.renameSync(tmp, dest)
 }
 
 /** 记录是否可用：是对象且有非空 `members`（站点侧偶有半成品记录混在列表里） */
@@ -201,8 +204,7 @@ export function normalizeTeams (raw: unknown): TeamRecord[] {
       lvl: t.lvl === true,
       confirm: t.confirm !== false,
       tags: Array.isArray(t.tags) ? (t.tags as unknown[]).filter(Boolean).map(v => String(v)) : [],
-      // 站点 API 给 `video_url`；但**磁盘缓存里存的是归一化后的 `video`** —— 两个都要认，
-      // 否则从缓存重载（重启 bot / 未联网）会丢掉全部视频链接（P1 实测踩到）。
+      // 站点 API 给 `video_url`；兼容历史缓存/夹具里的归一化 `video`（两种都认）
       video: String(t.video_url || t.video || ''),
       info: String(t.info || ''),
       members: membersOf(t.members)
@@ -227,140 +229,111 @@ export function normalizeTeams2 (raw: unknown): RaidRecord[] {
       clean: t.clean === true,
       lvl: t.lvl === true,
       confirm: t.confirm !== false,
-      // 同 normalizeTeams：API 是 `video_url`，缓存里是 `video`，两个都认
+      // 同 normalizeTeams：API 是 `video_url`，归一化/历史缓存里是 `video`，两个都认
       video: String(t.video_url || t.video || ''),
       members: membersOf(t.members)
     }))
 }
 
-/**
- * 从磁盘加载缓存到内存（不发网络请求）
- * 插件启动时调用：让首次查询就有数据可用，哪怕已经过期
- */
-export function loadFromDisk (): { teams: number, teams2: number, fetchedAt: number } {
-  loaded = true
-  const teams = readCache(CACHE_FILE.teams)
-  const teams2 = readCache(CACHE_FILE.teams2)
-  const meta = readCache(CACHE_FILE.meta)
-
-  if (Array.isArray(teams)) state.teams = normalizeTeams(teams)
-  if (Array.isArray(teams2)) state.teams2 = normalizeTeams2(teams2)
-  if (meta !== null && typeof meta === 'object') {
-    // 与源文件同口径：`typeof === 'object'` 即认（数组也进这里，但 JSON 数组上取不到这些字段）
-    const m = meta as Record<string, unknown>
-    state.meta = {
-      fetchedAt: num(m.fetchedAt),
-      teams: num(m.teams),
-      teams2: num(m.teams2),
-      source: String(m.source || SITE_ORIGIN)
-    }
-  }
-  return { teams: state.teams.length, teams2: state.teams2.length, fetchedAt: state.meta.fetchedAt }
-}
-
-/** 惰性加载（查询路径第一次进来时兜底） */
-function ensureLoaded (): void {
-  if (!loaded) loadFromDisk()
-}
-
 /** 当前快照（只读语义，调用方不要改数组内容） */
 export function getSnapshot (): StoreSnapshot {
-  ensureLoaded()
   return state
 }
 
-/** 数据条目统计（状态页用） */
+/** 数据条目统计（状态页用；只反映本进程最近一次实时拉取到的条数） */
 export function getCounts (): { teams: number, teams2: number } {
-  ensureLoaded()
   return { teams: state.teams.length, teams2: state.teams2.length }
 }
 
-/** 缓存是否过期（没有数据也算过期） */
-export function isStale (): boolean {
-  ensureLoaded()
-  if (!state.meta.fetchedAt || !state.teams.length) return true
-  return Date.now() - state.meta.fetchedAt > getDpsCacheTtlMinutes() * 60000
-}
-
-/**
- * 拉取两个接口并落盘
- *
- * 联网总开关关闭时 `fetchJson()` 会抛中文错误，这里按普通失败处理（`ok: false` + `error`），
- * 状态页据此提示"联网已关闭"，而不是显示"没有数据"。
- */
-export async function refresh (opts: RefreshOptions = {}): Promise<RefreshResult> {
-  // 并发调用共享同一次刷新，避免同时打两个全量请求
-  if (inflight) return await inflight
-
-  const started = Date.now()
-  const proxy = opts.proxy
-  const timeoutMs = opts.timeoutMs || timeoutMsFromConfig()
-
-  inflight = (async (): Promise<RefreshResult> => {
-    try {
-      const [rawTeams, rawTeams2] = await Promise.all([
-        fetchJson(API_PATH.teams, { proxy, timeoutMs }),
-        fetchJson(API_PATH.teams2, { proxy, timeoutMs })
-      ])
-      const teams = normalizeTeams(rawTeams)
-      const teams2 = normalizeTeams2(rawTeams2)
-      if (!teams.length) throw new Error('/api/teams 返回空列表，站点可能改版或数据被清空')
-
-      const fetchedAt = Date.now()
-      const meta: StoreMeta = { fetchedAt, teams: teams.length, teams2: teams2.length, source: SITE_ORIGIN }
-
-      writeCache(CACHE_FILE.teams, teams)
-      writeCache(CACHE_FILE.teams2, teams2)
-      writeCache(CACHE_FILE.meta, meta)
-
-      state.teams = teams
-      state.teams2 = teams2
-      state.meta = meta
-      loaded = true
-
-      return { ok: true, counts: { teams: teams.length, teams2: teams2.length }, fetchedAt, ms: Date.now() - started }
-    } catch (err) {
-      logger?.warn?.(`[Meta] 榜单数据刷新失败：${(err as Error).message}`)
-      return { ok: false, error: (err as Error).message, ms: Date.now() - started }
-    } finally {
-      inflight = null
-    }
-  })()
-
-  // 先赋值再取回（与源文件同一顺序），顺便把类型收窄成非空
-  const task: Promise<RefreshResult> = inflight
-  return await task
-}
-
-/**
- * 保证数据可用：无数据或已过期时刷新
- * @param opts - 同 refresh
- */
-export async function ensureFresh (opts: RefreshOptions = {}): Promise<FreshResult> {
-  ensureLoaded()
-  if (!isStale()) return { refreshed: false, ok: true }
-  const ret = await refresh(opts)
-  return { refreshed: true, ok: ret.ok, error: ret.error }
-}
-
-/** 数据时间与缓存年龄（状态页与页脚用） */
-export function cacheInfo (): CacheInfo {
-  ensureLoaded()
+/** 数据时间与上次拉取年龄（状态页与查询页脚用） */
+export function dataInfo (): DataInfo {
   const fetchedAt = state.meta.fetchedAt
   return {
     fetchedAt,
     ageMs: fetchedAt ? Date.now() - fetchedAt : NaN,
-    ttlMinutes: getDpsCacheTtlMinutes(),
-    stale: isStale(),
     source: state.meta.source || SITE_ORIGIN
   }
 }
 
-/** 清空内存与磁盘缓存（测试用） */
+/** 实时拉取一个接口（只更新内存状态，不写盘；失败返回错误、不改动已有内存数据） */
+async function fetchOne (kind: 'teams' | 'teams2', opts: RefreshOptions): Promise<FetchOneResult> {
+  const existing = inflight.get(kind)
+  if (existing) return await existing
+
+  const task = (async (): Promise<FetchOneResult> => {
+    const started = Date.now()
+    try {
+      const timeoutMs = opts.timeoutMs || timeoutMsFromConfig()
+      const fetcher: TeamFetcher = fetcherOverride || ((p, o) => fetchJson(p, o))
+      const raw = await fetcher(API_PATH[kind], { proxy: opts.proxy, timeoutMs })
+      const normalized = kind === 'teams' ? normalizeTeams(raw) : normalizeTeams2(raw)
+      if (kind === 'teams' && !normalized.length) {
+        throw new Error('/api/teams 返回空列表，站点可能改版或数据被清空')
+      }
+      const fetchedAt = Date.now()
+      if (kind === 'teams') state.teams = normalized as TeamRecord[]
+      else state.teams2 = normalized as RaidRecord[]
+      state.meta = {
+        fetchedAt,
+        teams: state.teams.length,
+        teams2: state.teams2.length,
+        source: SITE_ORIGIN
+      }
+      return { ok: true, kind, ms: Date.now() - started, fetchedAt }
+    } catch (err) {
+      const message = (err as Error)?.message || String(err)
+      logger?.warn?.(`[Meta] 实时拉取 ${kind === 'teams' ? 'DPS 榜单' : '危战榜单'} 失败：${message}`)
+      return { ok: false, kind, error: message, ms: Date.now() - started }
+    } finally {
+      inflight.delete(kind)
+    }
+  })()
+
+  inflight.set(kind, task)
+  return await task
+}
+
+/**
+ * 实时拉取榜单数据（**每次调用都会真实请求云端**，不做任何缓存判断）
+ *
+ * @param opts.need 只拉需要的一份：`teams`（DPS）/ `teams2`（危战）/ `both`（手动刷新）
+ */
+export async function ensureFresh (opts: RefreshOptions = {}): Promise<FreshResult> {
+  const need: FetchNeed = opts.need || 'both'
+  const kinds: Array<'teams' | 'teams2'> = need === 'both' ? ['teams', 'teams2'] : [need]
+  const started = Date.now()
+  const results = await Promise.all(kinds.map(kind => fetchOne(kind, opts)))
+  const failed = results.find(r => !r.ok)
+  return {
+    // 实时模式下没有"命中缓存不刷新"的分支；保留字段与旧调用方兼容
+    refreshed: true,
+    ok: !failed,
+    error: failed?.error,
+    ms: Date.now() - started
+  }
+}
+
+/**
+ * 手动刷新（`#榜单刷新`）：**同时实时拉取**两份数据并返回条数/耗时
+ *
+ * 与 `ensureFresh({ need: 'both' })` 等价，只是返回形状沿用旧接口（含 counts / fetchedAt）。
+ */
+export async function refresh (opts: RefreshOptions = {}): Promise<RefreshResult> {
+  const started = Date.now()
+  const ret = await ensureFresh({ ...opts, need: 'both' })
+  if (!ret.ok) return { ok: false, error: ret.error, ms: Date.now() - started }
+  return {
+    ok: true,
+    counts: { teams: state.teams.length, teams2: state.teams2.length },
+    fetchedAt: state.meta.fetchedAt,
+    ms: Date.now() - started
+  }
+}
+
+/** 清空内存状态（测试用；不写盘、也没有盘可读） */
 export function resetStore (): void {
   state.teams = []
   state.teams2 = []
   state.meta = { fetchedAt: 0, teams: 0, teams2: 0, source: SITE_ORIGIN }
-  loaded = false
-  inflight = null
+  inflight.clear()
 }

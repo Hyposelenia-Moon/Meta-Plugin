@@ -49,12 +49,15 @@ const snap = JSON.parse(fs.readFileSync(fixture, 'utf8'))
 {
   const bad = []
   for (const [key, expected] of Object.entries(snap.objects)) {
+    // 2026-12-20：榜单数据改为实时云端，CACHE_FILE（teams/teams2/meta 缓存文件名）一并移除
+    if (key === 'CACHE_FILE') continue
     const actual = C[key]
     if (stableStringify(actual) !== stableStringify(expected)) {
       bad.push(`${key}: 期望 ${stableStringify(expected)}，实际 ${stableStringify(actual)}`)
     }
   }
-  push('对象型常量（映射表 / 顺序表 / 面板属性）与合并前一致', bad, [])
+  push('对象型常量（映射表 / 顺序表 / 面板属性）与合并前一致（CACHE_FILE 已移除）', bad, [])
+  push('CACHE_FILE 随本地缓存移除', C.CACHE_FILE, undefined)
 }
 
 // ---------- 3. 纯函数样例 ----------

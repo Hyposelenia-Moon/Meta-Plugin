@@ -27,23 +27,21 @@ const synthetic = [
   { id: 's120', speed: 120, ver: '7.1', boss: 0, cost: 0, limitcost: 0, normalcost: 0, clean: false, lvl: false, confirm: true, video: 'https://example.com/120', members: [{ charId: '行秋', constellation: 0 }] }
 ]
 const fixture = JSON.parse(readText(path.join(pluginRoot, 'test', 'fixtures', 'dps-cache-teams2.json')))
-
-fs.writeFileSync(path.join(dataDir, 'teams.json'), '[]', 'utf8')
-fs.writeFileSync(path.join(dataDir, 'teams2.json'), JSON.stringify(synthetic), 'utf8')
-fs.writeFileSync(path.join(dataDir, 'meta.json'), JSON.stringify({ fetchedAt: 1791309335194, teams: 0, teams2: synthetic.length }), 'utf8')
+let raidSource = synthetic
 
 process.env.META_DATA_DIR = dataDir
 process.env.META_CONFIG_FILE = path.join(base, 'config.yaml')
 fs.writeFileSync(process.env.META_CONFIG_FILE, [
   'networkEnabled: false',
-  'dpsCacheTtlMinutes: 999999',
   'dpsAvatarEnabled: false',
   'dpsPageSize: 10'
 ].join('\n') + '\n', 'utf8')
 
 const C = await import(pathToFileURL(path.join(libDir, 'components', 'constants.js')).href)
 const { queryRaidTiers, N7_SECONDS_LIMIT, DEFAULT_TIER_ROWS } = await import(pathToFileURL(path.join(libDir, 'modules', 'raidTiersQuery.js')).href)
-const { resetStore } = await import(pathToFileURL(path.join(libDir, 'model', 'TeamStore.js')).href)
+const { setFetcher } = await import(pathToFileURL(path.join(libDir, 'model', 'TeamStore.js')).href)
+// 2026-12-20 起榜单数据实时拉取：套件用注入的 fetcher 返回夹具（不走网络、不写盘）
+setFetcher(async (urlPath) => (urlPath.endsWith('/teams2') ? raidSource : []))
 const { resolveBossName, resetBossAlias, bossAliasFile } = await import(pathToFileURL(path.join(libDir, 'modules', 'bossAlias.js')).href)
 
 // ---------- 1. 路由（2026-10-15：危战改为**必带档位**，裸 `#危战` 留给 miao） ----------
@@ -68,7 +66,6 @@ const { resolveBossName, resetBossAlias, bossAliasFile } = await import(pathToFi
 
 // ---------- 2. 70s 边界（合成数据，精确） ----------
 {
-  resetStore() // 上面的夹具只是写盘；这里换成合成记录，必须让 TeamStore 重新读盘
   const r = await queryRaidTiers({}, { downloadAvatars: false, perTier: 10 })
   ok('查询成功', r.ok === true)
   if (r.ok) {
@@ -88,8 +85,7 @@ const { resolveBossName, resetBossAlias, bossAliasFile } = await import(pathToFi
 
 // ---------- 3. 真实缓存：筛选复用与不变量 ----------
 {
-  fs.writeFileSync(path.join(dataDir, 'teams2.json'), JSON.stringify(fixture), 'utf8')
-  resetStore() // 换回真实缓存抽样，同样要重读
+  raidSource = fixture
   const r = await queryRaidTiers({}, { downloadAvatars: false, perTier: 100 })
   ok('真实数据查询成功', r.ok === true)
   if (r.ok) {

@@ -7,7 +7,7 @@
  *   cost    总金数 = limitcost + normalcost
  * 站点前端的排序是「金数升序 → 耗时升序」，本模块默认同口径（`opts.sort = 'costAsc'`）。
  */
-import { cacheInfo, ensureFresh, getSnapshot } from '../model/TeamStore.js'
+import { dataInfo, ensureFresh, getSnapshot } from '../model/TeamStore.js'
 import type { RaidRecord } from '../model/TeamStore.js'
 import { bossById, bossesOfVer, findBoss, findCharacter, memberIs, searchCharacters, versions } from '../model/CharacterIndex.js'
 import { resolveBossName } from './bossAlias.js'
@@ -160,7 +160,10 @@ export async function findRaidEntry (
     return { ok: false, error: `没有版本「${q.ver}」的危战记录`, suggestions: versions().slice(0, 6) }
   }
 
-  const fresh = await ensureFresh(opts)
+  const fresh = await ensureFresh({ ...opts, need: 'teams2' })
+  if (!fresh.ok) {
+    return { ok: false, error: `实时拉取危战数据失败：${fresh.error || '未知错误'}` }
+  }
   const { teams2 } = getSnapshot()
   const sort = opts.sort || q.sort || 'costAsc'
   const sorted = sortRaids(filterRaids(teams2, { ...q, character, bossRecord }), sort)
@@ -169,15 +172,15 @@ export async function findRaidEntry (
   if (!total) return { ok: false, error: '当前筛选条件下没有任何记录' }
   if (rank > total) return { ok: false, error: `名次超出范围：当前条件下共 ${total} 条` }
 
-  const info = cacheInfo()
+  const info = dataInfo()
   return {
     ok: true,
     row: buildRows([sorted[rank - 1]], rank)[0],
     total,
     rank,
     subtitle: describe({ ...q, sort }, { character, bossRecord }),
-    stale: info.stale,
+    stale: false,
     fetchedAt: info.fetchedAt,
-    refreshed: fresh.refreshed
+    refreshed: true
   }
 }

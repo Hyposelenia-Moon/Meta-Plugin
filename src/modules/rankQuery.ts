@@ -318,7 +318,10 @@ export async function queryRank (q: RankQuery = {}, opts: QueryOptions = {}): Pr
   const characters = resolved.characters
   const character = characters[0] ?? null
 
-  const fresh = await ensureFresh(opts)
+  const fresh = await ensureFresh({ ...opts, need: 'teams' })
+  if (!fresh.ok) {
+    return { ok: false, error: `实时拉取榜单数据失败：${fresh.error || '未知错误'}` }
+  }
   const { teams } = getSnapshot()
 
   // 标签先解析（显式原样、裸词核实；筛选与摘要都用同一份 effective）
@@ -348,10 +351,10 @@ export async function queryRank (q: RankQuery = {}, opts: QueryOptions = {}): Pr
     avatarIds,
     subtitle: describe({ ...q, sort: opts.sort || q.sort || 'damage' }, character, characters),
     tags,
-    stale: info.stale,
+    stale: false,
     fetchedAt: info.fetchedAt,
-    refreshed: fresh.refreshed,
-    refreshError: fresh.ok ? '' : String(fresh.error || ''),
+    refreshed: true,
+    refreshError: '',
     scope: { teams: teams.length }
   }
 }
@@ -377,7 +380,10 @@ export async function findRankEntry (
   const characters = resolved.characters
   const character = characters[0] ?? null
 
-  const fresh = await ensureFresh(opts)
+  const fresh = await ensureFresh({ ...opts, need: 'teams' })
+  if (!fresh.ok) {
+    return { ok: false, error: `实时拉取榜单数据失败：${fresh.error || '未知错误'}` }
+  }
   const { teams } = getSnapshot()
   const tags = resolveTags(teams, q)
   const query = { ...q, tag: tags.effective }
@@ -398,8 +404,8 @@ export async function findRankEntry (
     rank,
     subtitle: describe({ ...query, sort: opts.sort || q.sort || 'damage' }, character, characters),
     tags,
-    stale: info.stale,
+    stale: false,
     fetchedAt: info.fetchedAt,
-    refreshed: fresh.refreshed
+    refreshed: true
   }
 }

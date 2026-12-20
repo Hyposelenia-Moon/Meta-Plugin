@@ -39,9 +39,6 @@ proxy: "${meta_proxy}"
 # 榜单单次请求超时（毫秒）
 dpsTimeoutMs: ${meta_dpsTimeoutMs}
 
-# 榜单数据缓存有效期（分钟）
-dpsCacheTtlMinutes: ${meta_dpsCacheTtlMinutes}
-
 # 榜单每页条数
 dpsPageSize: ${meta_dpsPageSize}
 

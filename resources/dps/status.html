@@ -51,19 +51,19 @@
       </div>
 
       <div class="status-grid">
-        <!-- 缓存概览：数据时间 / 缓存年龄 / TTL / 代理 -->
+        <!-- 数据概览：数据时间 / 上次拉取 / 数据模式 / 代理 -->
         <div class="status-card">
-          <div class="card-title">缓存概览</div>
+          <div class="card-title">数据概览</div>
           <div class="kv-item">
             <span class="kv-label">数据时间</span>
             <span class="kv-value">{{if dataTime}}{{dataTime}}{{else}}未知{{/if}}</span>
           </div>
           <div class="kv-item">
-            <span class="kv-label">缓存年龄</span>
+            <span class="kv-label">上次拉取</span>
             <span class="kv-value">{{if ageText}}{{ageText}}{{else}}未知{{/if}}</span>
           </div>
           <div class="kv-item">
-            <span class="kv-label">缓存 TTL</span>
+            <span class="kv-label">数据模式</span>
             <span class="kv-value">{{if ttlText}}{{ttlText}}{{else}}未知{{/if}}</span>
           </div>
           <div class="kv-item">

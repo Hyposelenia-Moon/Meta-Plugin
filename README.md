@@ -33,7 +33,7 @@ pnpm install --filter=meta-plugin
 | 命令 | 说明 |
 |---|---|
 | `#胡桃攻略` / `#芙宁娜攻略 辅助` | 角色攻略页；多预设时先列出可选预设，追加预设名查看 |
-| `#攻略列表` / `#攻略状态` | 已收录角色 / 数据版本与缓存情况 |
+| `#攻略列表` / `#攻略状态` | 已收录角色 / 数据版本与数据情况 |
 | `#DPS` / `#DPS 12金` / `#DPS 胡桃` | 全库各金档 / 指定金数 / 指定角色的最高伤害队伍；每行金数下另标 `角N/武N`（角色金 / 五星武器精炼合计，反推不出时写 `?`） |
 | `#DPS 胡桃 行秋` | 队伍**同时含**这两人的配队（多角色全部命中，可写多个） |
 | `#危战 矮灵 n7` | 幽境危战分档成绩：n7 速通（≤70s）、n6 险胜（>70s），档位必填 |
@@ -41,7 +41,7 @@ pnpm install --filter=meta-plugin
 | `#练度查询 胡桃` | 按攻略预设给当前配装评分。使用已绑定的米游社账号，无需输入 UID。未绑定时先发送 `#扫码登录` |
 | `#DPS 刻晴 48金视频1` | 取当前筛选第 N 名的 B 站视频（后缀式） |
 | `#meta状态` | 数据、资源、联网与模块状态 |
-| `#榜单刷新` | 仅主人：立即重新抓取榜单缓存 |
+| `#榜单刷新` | 仅主人：立即**实时拉取** DPS 榜与危战榜并回报耗时（查询本身已实时，此命令用于手动拉取 / 测速 / 排障） |
 
 后缀、金数与筛选口径的完整写法见 [docs/功能与命令.md](./docs/功能与命令.md)。
 
@@ -49,9 +49,10 @@ pnpm install --filter=meta-plugin
 
 配置在 `config/config.yaml`（首次启动自动从 `.example` 生成，不入库），多数项可在**锅巴面板**修改：
 
-- `modules.*`：8 个功能模块，默认全开；关闭后对应命令不响应。
-- `networkEnabled`：默认关闭，只管辖 DPS / 危战 / 练度 / 榜单头像等查询联网；关闭时页面头像自动回落到 miao 立绘脸图 → Atlas 图标 → 文字。
+- `modules.*`：9 个功能模块，默认全开；关闭后对应命令不响应。
+- `networkEnabled`：默认关闭，只管辖 DPS / 危战 / 练度 / 榜单头像等查询联网；关闭时页面头像自动回落到 miao 立绘脸图 → Atlas 图标 → 文字；**DPS / 危战的实时查询会直接报错**（未开启联网查询）。
 - `proxy`：供 `mhydps.cn` 使用。本插件不保存任何凭据（米游社 ck 由 miao 管理）。
+- **DPS / 危战榜单数据为实时云端**（2026-12-20 起）：每次查询只拉当前需要的接口（`/api/teams` 或 `/api/teams2`），不读写本地缓存、没有 TTL；拉取失败直接报错；立绘仍缓存在 `out/avatar/`。
 
 全部键位与默认值见 `config/config.yaml.example`。
 
@@ -66,6 +67,8 @@ pnpm install --filter=meta-plugin
 pnpm build     # src/ → lib/（lib 随源码一同入库）
 pnpm test      # 66 套，需安装开发依赖。缺少可选环境时部分检查会跳过
 pnpm check     # 仅类型检查
+node scripts/measure-dps-latency.mjs                           # 测速（本地 mock；可 --teams/--teams2/--delay）
+node scripts/measure-dps-latency.mjs --live --config config/config.yaml   # 测真实云端（需开启联网 + 代理）
 ```
 
 动手前请先读 [AGENTS.md](./AGENTS.md)（分层、快速参考与硬约束）、[docs/改动传播清单.md](./docs/改动传播清单.md)（改一处要同步哪些消费者）、[docs/测试.md](./docs/测试.md)（测试与 CI）。

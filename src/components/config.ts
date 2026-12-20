@@ -70,8 +70,6 @@ export interface MetaConfig {
   networkEnabled: boolean
   /** mhydps.cn 代理（站点需代理才能访问） */
   proxy: string
-  /** 榜单缓存 TTL（分钟） */
-  dpsCacheTtlMinutes: number
   /** 榜单每页条数 */
   dpsPageSize: number
   /** 榜单请求超时（毫秒） */
@@ -97,7 +95,6 @@ export const defaultConfig: MetaConfig = {
   modules: { ...defaultModules },
   networkEnabled: false,
   proxy: '',
-  dpsCacheTtlMinutes: 30,
   dpsPageSize: 10,
   dpsTimeoutMs: 30000,
   dpsAvatarEnabled: true,
@@ -235,18 +232,7 @@ export function isQueryNetworkEnabled (): boolean {
 
 /** 查询联网关闭时的统一文案（与 `isQueryNetworkEnabled` 配套，替代各处自写措辞） */
 export const QUERY_NETWORK_OFF_HINT =
-  '当前仅查询已保存的资料，暂不联网更新'
-
-/**
- * 榜单缓存 TTL（分钟）
- *
- * TeamStore 与状态页都取自这里（单一出处）。
- */
-export function getDpsCacheTtlMinutes (): number {
-  const value = Number(getPluginConfig().dpsCacheTtlMinutes)
-  if (!Number.isFinite(value) || value < 1) return defaultConfig.dpsCacheTtlMinutes
-  return Math.floor(value)
-}
+  '当前未开启联网查询，无法获取最新数据（请联系机器人主人）'
 
 /**
  * 榜单请求超时（毫秒）
@@ -272,18 +258,13 @@ export function getProxy (): string {
 }
 
 /**
- * 完整配置对象（查询层用）
- *
- * ⚠ 键名已按设计文档 §14.8 改名：`avatarEnabled` → **`dpsAvatarEnabled`**、
- *   `pageSize` → `dpsPageSize`、`cacheTtlMinutes` → `dpsCacheTtlMinutes`、`timeoutMs` → `dpsTimeoutMs`。
- */
-/**
  * 完整配置对象（查询层唯一入口）
  *
  * ⚠ 键名已按设计文档 §14.8 改名：`avatarEnabled` → **`dpsAvatarEnabled`**、
- *   `pageSize` → `dpsPageSize`、`cacheTtlMinutes` → `dpsCacheTtlMinutes`、`timeoutMs` → `dpsTimeoutMs`。
+ *   `pageSize` → `dpsPageSize`、`timeoutMs` → `dpsTimeoutMs`。
+ *   2026-12-20 起榜单数据改为实时云端，`dpsCacheTtlMinutes` 已随本地缓存一并移除。
  *
- * 下面的单项取值函数都从这里读，避免出现「两套读法」：一处改了缓存策略、另一处没跟上。
+ * 下面的单项取值函数都从这里读，避免出现「两套读法」：一处改了取值策略、另一处没跟上。
  */
 export function getPluginConfig (): MetaConfig {
   return loadConfig()

@@ -1,19 +1,19 @@
 /**
- * 榜单缓存的磁盘往返（2026-10-15 审核 P2 #8）
+ * 榜单数据的二次归一化（2026-10-15 审核 P2 #8；2026-12-20 起无本地缓存，本套件保留为纯函数往返）
  *
- * 审核点：刷新写入的是归一化字段 `video`，启动加载再归一化时却只读 `video_url`
- * → 重启后视频链接变空串（DPS与危战榜都受影响）。
+ * 审核点：归一化后的数据再归一化一次时，`video_url` 与 `video` 两个字段名都要认
+ * → 旧实现只读 `video_url` 时，重启从缓存加载会把视频链接变成空串（DPS与危战榜都受影响）。
  *
- * 这里用仓库里两份真实 fixture 做**二次归一化往返**：API 形状 → 归一化（写盘形状）
- * → 再归一化（启动加载）→ 逐字段比较完整业务记录（视频、成员、伤害、耗时…）。
- * 这直接复现"加载时又归一化一次"的路径，比只看单条字段更严。
+ * 现在虽然不再有磁盘缓存，`normalizeTeams()` / `normalizeTeams2()` 仍会被调用（例如夹具可能是
+ * 归一化后的形状），所以用仓库里两份真实 fixture 做**二次归一化往返**：API 形状 → 归一化
+ * → 再归一化 → 逐字段比较完整业务记录（视频、成员、伤害、耗时…）。
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createChecks, libDir, pluginRoot } from './_helper.mjs'
 
-const { ok, report } = createChecks('榜单缓存磁盘往返')
+const { ok, report } = createChecks('榜单数据二次归一化往返')
 
 const TS = await import(pathToFileURL(path.join(libDir, 'model', 'TeamStore.js')).href)
 const read = (f) => JSON.parse(fs.readFileSync(path.join(pluginRoot, 'test', 'fixtures', f), 'utf8'))

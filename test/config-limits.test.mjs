@@ -17,7 +17,6 @@ fs.writeFileSync(cfgFile, [
   'priority: 8000',
   'renderScale: 9',
   'proxy: "  http://proxy.example:8080  "',
-  'dpsCacheTtlMinutes: 0',
   'dpsPageSize: 999',
   'dpsTimeoutMs: 1',
   'dpsAvatarEnabled: false'
@@ -25,7 +24,7 @@ fs.writeFileSync(cfgFile, [
 
 process.env.META_CONFIG_FILE = cfgFile
 
-  const { getPluginConfig, getProxy, getRenderScale, clampRenderScale, getPageSize, getDpsCacheTtlMinutes, getDpsTimeoutMs, defaultConfig } = await import(mod('components/config.js'))
+  const { getPluginConfig, getProxy, getRenderScale, clampRenderScale, getPageSize, getDpsTimeoutMs, defaultConfig } = await import(mod('components/config.js'))
 
 const { check, finish } = checker()
 
@@ -42,7 +41,7 @@ check('配置已加载（非默认）', getPluginConfig().dpsPageSize === 999)
 check('renderScale 上限夹取', getRenderScale() === 3)
 check('pageSize 上限夹取为 20', getPageSize() === 20)
 check('timeoutMs 下限夹取为 3000', getDpsTimeoutMs() === 3000)
-check('cacheTtlMinutes 非法值回落默认', getDpsCacheTtlMinutes() === defaultConfig.dpsCacheTtlMinutes)
+check('dpsCacheTtlMinutes 已随实时模式移除', defaultConfig.dpsCacheTtlMinutes === undefined)
 check('proxy 修剪空白', getProxy() === 'http://proxy.example:8080', JSON.stringify(getProxy()))
 check('avatarEnabled 读到 false', getPluginConfig().dpsAvatarEnabled === false)
 

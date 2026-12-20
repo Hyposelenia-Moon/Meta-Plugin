@@ -6,6 +6,28 @@
 
 约定：**中等及以上的代码改动**（新增或改变用户可见行为、接口、数据结构、套件数）必须在同一轮升 `package.json` 的 `version`，并在本文件顶部加一节；只改注释、错别字或纯文档时不动版本号。
 
+## 0.5.0
+
+- **DPS / 危战榜单数据改为完全实时云端**（2026-12-20 用户定，移除本地缓存）：
+  - `TeamStore` 不再读写 `out/teams.json` / `out/teams2.json` / `out/meta.json`，没有 TTL 缓存；每次查询都实时向 mhydps.cn 拉取，
+    只拉当前需要的接口（DPS → `/api/teams`，危战 → `/api/teams2`）；同一接口的并发请求共享 inflight（不是缓存，下一次查询仍重新请求）；
+  - 拉取失败（含 `networkEnabled` 关闭）直接返回错误：`实时拉取榜单数据失败：…` / `实时拉取危战数据失败：…`，不回退旧数据；
+  - `ensureFresh({ need })` 为新查询入口；`dataInfo()` 取代 `cacheInfo()`，结果 `stale` 恒 false、`refreshed` 恒 true；
+  - 移除 `dpsCacheTtlMinutes` 配置键（`MetaConfig` / 默认值 / `defSet` / `example` / 锅巴表单 / `getDpsCacheTtlMinutes`）；
+  - 移除 `CACHE_FILE` 常量与 `startup` 的榜单磁盘载入（`initStore` 只检查攻略数据，日志提示实时云端模式）；
+  - `#榜单刷新` 保留（仅主人）：同时实时拉两份并回报条数与耗时（手动拉取 / 测速 / 排障）；
+  - 状态页不再「无本地数据早退」；文案改为数据概览 / 上次拉取 / 数据模式（实时（不缓存））；`QUERY_NETWORK_OFF_HINT` 改为
+    `当前未开启联网查询，无法获取最新数据（请联系机器人主人）`。
+- 测试：`TeamStore.setFetcher(fn)` 注入夹具模拟云端；`team-store` / `model-parity` / `char-dps` / `raid-tiers` / `mhydps-parity` /
+  `dps-query` 改写为实时取数路径；`startup-lifecycle` 改为实时模式断言；`constants-parity` 记录 `CACHE_FILE` 移除；
+  `mhydps-parity` 新增偏差 B24（忽略时间/刷新标记）；`dps-query` 改为「联网关闭 → 实时拉取失败，ok:false」；
+  `config-limits` / `guoba-config` 去掉 TTL 键；e2e `status` 改为断言状态页（不再早退）、`permission` 清理文案改为「拉取」。
+- 新增测速脚本 `scripts/measure-dps-latency.mjs`（mock / `--live` 两种模式，测 handler + 实时查询 + 文本回退，不含出图）：
+  - 真实规模 mock（1492 条/584KB + 621 条/236KB）：`#DPS 胡桃 12金` ≈ 3ms、`#DPS 胡桃` ≈ 3.4ms、`#DPS` ≈ 6.9ms、`#危战 7.1 n7` ≈ 3.3ms（纯脚本处理耗时，不含网络与出图）；
+  - 模拟 200ms 云端延迟时各命令 ≈ 205–210ms（= 200ms + 脚本处理）；
+  - `--live` 真实云端在当前环境不可用（直连 RST、本机代理 127.0.0.1:7890 未监听，返回 `connect ECONNREFUSED 127.0.0.1:7890`）；代理就绪后可复测。
+- 文档同步：`README.md`、`AGENTS.md`、`docs/功能与命令.md`（新增「榜单数据：实时云端」）、`docs/架构.md`、`docs/测试.md`、`NOTICE.md`。
+
 ## 0.4.0
 
 - **别名实现全面改为接入 Atlas**（2026-12-20 用户定：旧实现已过时，全部移除并按其接入文档接）：

@@ -8,7 +8,7 @@
  */
 import { findCharacter, searchCharacters } from '../model/CharacterIndex.js'
 import type { CharacterRecord } from '../model/CharacterIndex.js'
-import { cacheInfo } from '../model/TeamStore.js'
+import { dataInfo } from '../model/TeamStore.js'
 import type { RaidRecord, TeamRecord } from '../model/TeamStore.js'
 import { ensureAvatars } from '../model/AvatarStore.js'
 import { getPluginConfig } from '../components/config.js'
@@ -35,10 +35,10 @@ export function resolveChar (char: string | undefined): CharResolution {
   }
 }
 
-/** 缓存快照的时间戳（`stale` / `fetchedAt` 的唯一来源，所有查询结果共用） */
+/** 数据时间戳（所有查询结果共用；2026-12-20 起为实时拉取时间，stale 恒 false） */
 export function cacheStamp (): { fetchedAt: number, stale: boolean } {
-  const info = cacheInfo()
-  return { fetchedAt: info.fetchedAt, stale: info.stale }
+  const info = dataInfo()
+  return { fetchedAt: info.fetchedAt, stale: false }
 }
 
 /**

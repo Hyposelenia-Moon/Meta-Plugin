@@ -2,7 +2,7 @@
  * 锅巴（guoba-plugin）配置界面
  *
  * 对应 `defSet/config.yaml` 的模板变量：`meta_priority` / `meta_renderScale` / `meta_networkEnabled` /
- * `meta_proxy` / `meta_dpsTimeoutMs` / `meta_dpsCacheTtlMinutes` / `meta_dpsPageSize` / `meta_dpsAvatarEnabled` /
+ * `meta_proxy` / `meta_dpsTimeoutMs` / `meta_dpsPageSize` / `meta_dpsAvatarEnabled` /
  * `meta_module_<模块键>` × MODULE_KEYS.length（模块开关：配置文件里是嵌套的 `modules:`，表单按模块逐项）
  *
  *   「模块开关」（功能层：命令是否响应）→「数据源与联网」（查询联网层 + mhydps.cn 数据源）
@@ -32,7 +32,6 @@ const TEMPLATE_VARS: Record<ScalarConfigKey, string> = {
   networkEnabled: 'meta_networkEnabled',
   proxy: 'meta_proxy',
   dpsTimeoutMs: 'meta_dpsTimeoutMs',
-  dpsCacheTtlMinutes: 'meta_dpsCacheTtlMinutes',
   dpsPageSize: 'meta_dpsPageSize',
   dpsAvatarEnabled: 'meta_dpsAvatarEnabled',
   gradePanelTiers: 'meta_gradePanelTiers',
@@ -197,15 +196,6 @@ export function supportGuoba (): Record<string, unknown> {
           component: 'InputNumber',
           required: true,
           componentProps: { min: 3000, max: 120000, step: 1000, defaultValue: 30000 }
-        },
-        {
-          field: 'dpsCacheTtlMinutes',
-          label: '缓存有效期（分钟）',
-          helpMessage: '超过后下一次查询自动重新拉取',
-          bottomHelpMessage: '默认 30 分钟；站点数据更新不频繁，调小会增加请求次数',
-          component: 'InputNumber',
-          required: true,
-          componentProps: { min: 1, max: 1440, defaultValue: 30 }
         },
         {
           field: 'dpsPageSize',

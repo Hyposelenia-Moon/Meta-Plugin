@@ -73,7 +73,6 @@ const submitted = {
   renderScale: 2,
   proxy: 'http://proxy.example:8080',
   dpsTimeoutMs: 45000,
-  dpsCacheTtlMinutes: 15,
   dpsPageSize: 20,
   dpsAvatarEnabled: false,
   // 2026-11-29：评分权重与九档阈值改为写死，两个旧键已从 MetaConfig / defSet 移除

@@ -34,9 +34,6 @@ proxy: ""
 # 榜单单次请求超时（毫秒）
 dpsTimeoutMs: 30000
 
-# 榜单数据缓存有效期（分钟）
-dpsCacheTtlMinutes: 30
-
 # 榜单每页条数
 dpsPageSize: 10
 

@@ -21,20 +21,19 @@ const dataDir = path.join(base, 'data')
 fs.rmSync(dataDir, { recursive: true, force: true })
 fs.mkdirSync(path.join(dataDir, 'avatar'), { recursive: true })
 const fixture = JSON.parse(readText(path.join(pluginRoot, 'test', 'fixtures', 'dps-cache-teams.json')))
-fs.writeFileSync(path.join(dataDir, 'teams.json'), JSON.stringify(fixture), 'utf8')
-fs.writeFileSync(path.join(dataDir, 'teams2.json'), '[]', 'utf8')
-fs.writeFileSync(path.join(dataDir, 'meta.json'), JSON.stringify({ fetchedAt: 1791309335194, teams: fixture.length, teams2: 0 }), 'utf8')
 
 process.env.META_DATA_DIR = dataDir
 process.env.META_CONFIG_FILE = path.join(base, 'config.yaml')
 fs.writeFileSync(process.env.META_CONFIG_FILE, [
   'networkEnabled: false',
-  'dpsCacheTtlMinutes: 999999',
   'dpsAvatarEnabled: false',
   'dpsPageSize: 10'
 ].join('\n') + '\n', 'utf8')
 
 const C = await import(pathToFileURL(path.join(libDir, 'components', 'constants.js')).href)
+const { setFetcher } = await import(pathToFileURL(path.join(libDir, 'model', 'TeamStore.js')).href)
+// 2026-12-20 起榜单数据实时拉取：套件用注入的 fetcher 返回夹具（不走网络、不写盘）
+setFetcher(async (urlPath) => (urlPath.endsWith('/teams2') ? [] : fixture))
 const { queryCharDps, PER_TIER_LOW, PER_TIER_MID, PER_TIER_HIGH, COST_STEP, MERGED_TIER_MIN, MERGED_TIER_MAX, costBucketOf, costRangeOf, perTierOf, DEFAULT_MAX_TIERS } = await import(pathToFileURL(path.join(libDir, 'modules', 'charDpsQuery.js')).href)
 
 // ---------- 0. 分档口径（2026-10-17 实测后定稿：低金每 4 金一档 + 29-48 合并档） ----------

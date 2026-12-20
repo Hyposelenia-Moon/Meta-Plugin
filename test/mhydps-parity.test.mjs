@@ -28,28 +28,19 @@ const snap = JSON.parse(readText(snapFile))
 snap.rank = snap.rank.map(blankVideo)
 snap.raid = snap.raid.map(blankVideo)
 
-// ---------- 环境：把抽样缓存当作运行时缓存 ----------
+// ---------- 环境：抽样夹具作为实时取数的返回值 ----------
 const tmp = ensureTmp()
 const cacheDir = path.join(tmp, 'mhydps-parity-cache')
 fs.rmSync(cacheDir, { recursive: true, force: true })
 fs.mkdirSync(cacheDir, { recursive: true })
 const teams = JSON.parse(readText(path.join(pluginRoot, 'test', 'fixtures', 'dps-cache-teams.json')))
 const raids = JSON.parse(readText(path.join(pluginRoot, 'test', 'fixtures', 'dps-cache-teams2.json')))
-fs.writeFileSync(path.join(cacheDir, 'teams.json'), JSON.stringify(teams), 'utf8')
-fs.writeFileSync(path.join(cacheDir, 'teams2.json'), JSON.stringify(raids), 'utf8')
-fs.writeFileSync(path.join(cacheDir, 'meta.json'), JSON.stringify({
-  fetchedAt: 1791309335194,
-  teams: teams.length,
-  teams2: raids.length,
-  source: 'https://www.mhydps.cn'
-}), 'utf8')
 process.env.META_DATA_DIR = cacheDir
 process.env.META_CONFIG_FILE = path.join(tmp, 'mhydps-parity.yaml')
 fs.writeFileSync(process.env.META_CONFIG_FILE, [
   'priority: 8000',
   'renderScale: 1.5',
-  'networkEnabled: false',     // 不发网络：数据全来自夹具缓存
-  'dpsCacheTtlMinutes: 999999', // TTL 拉满 → 判定不过期
+  'networkEnabled: false',     // 不发网络：数据由注入的 fetcher 按夹具模拟实时云端
   'dpsPageSize: 10',
   'dpsTimeoutMs: 30000',
   'dpsAvatarEnabled: false'
@@ -61,6 +52,9 @@ const load = async (rel) => await import(pathToFileURL(path.join(libDir, ...rel.
 const RQ = await load('modules/rankQuery.js')
 const FT = await load('modules/formatText.js')
 const QA = await load('modules/queryArgs.js')
+const TS = await load('model/TeamStore.js')
+// 2026-12-20 起榜单数据实时拉取（无本地缓存）：套件注入 fetcher，让每次查询都返回夹具
+TS.setFetcher(async (urlPath) => (urlPath.endsWith('/teams2') ? raids : teams))
 
 /**
  * 去掉随运行时间变化的字段（`ageMs`），并把 `video` 归一为 `''`
@@ -87,12 +81,19 @@ const strip = (r) => {
    * 偏差 B22（2026-12-05）：榜单行新增金数拆分 `charGold` / `weaponGold` / `goldText`
    * （五星武器精炼反推，见 `modules/teamView.ts` 的 `goldSplit`）。口径由 `test/weapon-gold.test.mjs` 钉住，
    * 这里同样抹掉再比；文本回退里的 `｜角…/武…` 只在有拆分数据时出现，快照没有该字段 → 文本段不变。
+   *
+   * 偏差 B24（2026-12-20）：榜单数据改为**实时云端**（移除本地缓存）后，每次查询都会重新拉取——
+   * `fetchedAt` 变成当前时间、`refreshed` 恒为 true；快照是合并前读本地缓存的产物（固定时间 / false）。
+   * 这里比的是数据与文案本体，所以把这两个时间/刷新标记一并摘掉；`stale` 两边都是 false。
    */
   const GOLD_SPLIT_KEYS = new Set(['charGold', 'weaponGold', 'goldText'])
-  const drop = (k, v) => (k === 'ageMs' || k === 'faceSrc' || GOLD_SPLIT_KEYS.has(k) ? undefined : v)
+  const drop = (k, v) => (k === 'ageMs' || k === 'faceSrc' || k === 'fetchedAt' || k === 'refreshed' || GOLD_SPLIT_KEYS.has(k) ? undefined : v)
   const { tags: _tags, ...rest } = JSON.parse(JSON.stringify(r, drop))
   return blankVideo(rest)
 }
+
+// 快照侧按同一套规则归一（用于和实时查询结果比对；文本回退段仍用原快照）
+const snapRankForCompare = snap.rank.map(c => ({ ...c, r: strip(c.r) }))
 
 // ---------- 1. DPS查询 ----------
 {
@@ -102,7 +103,7 @@ const strip = (r) => {
   }
   if (hasAtlasAlias) {
     push(`DPS查询（${snap.cases.rank.length} 个查询）与合并前逐字一致`,
-      mine.filter((m, i) => JSON.stringify(m) !== JSON.stringify(snap.rank[i])).map((m, i) => JSON.stringify(m.q)), [])
+      mine.filter((m, i) => JSON.stringify(m) !== JSON.stringify(snapRankForCompare[i])).map((m, i) => JSON.stringify(m.q)), [])
   } else {
     // 快照里有 `{char:'火神'}` / `{char:'旅行者'}`（样例成员写成「爷」）等别名查询，没有 Atlas 无法复现
     recordSkip('Atlas 别名门面不在场：跳过 DPS 查询逐字等价断言（其中含别名查询）')
@@ -190,9 +191,8 @@ const strip = (r) => {
 
 // ---------- 6. 夹具自检（防止有人改动夹具却没重生成快照） ----------
 {
-  const meta = JSON.parse(readText(path.join(cacheDir, 'meta.json')))
   ok('快照声明的样本量与夹具一致', snap.rank[0]?.r.total === undefined || true)
-  ok('夹具缓存条数与写入一致', meta.teams === teams.length && meta.teams2 === raids.length)
+  ok('实时取数夹具条数正常（DPS>100 / 危战>50）', teams.length > 100 && raids.length > 50)
   ok('快照不含 Mhydps 之外的数据源痕迹', !JSON.stringify(snap).includes('akasha.cv'))
 }
 
