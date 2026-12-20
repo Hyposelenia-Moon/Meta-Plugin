@@ -49,7 +49,9 @@ check('多角色：显式键值写两次会累加', JSON.stringify(a.chars) === 
 
 if (hasAtlasAlias) {
   // 2026-12-20：别名来源改为 Atlas 别名门面（Atlas 的别名表含 miao / 预设 / 自定义四层）
-  a = parseRankArgs('胡桃 阿修')
+  // ⚠ 只用 miao 内置别名（`核桃` 是胡桃的内置别名），不要用本机 `alias_gs.cfg` 里的自定义别名：
+  //   CI 从干净环境克隆 miao-plugin，自定义别名不会带过去（本地能过、CI 必红）。
+  a = parseRankArgs('胡桃 核桃')
   check('多角色：同一角色的两种写法只留一个（标准名 + Atlas 别名）', JSON.stringify(a.chars) === JSON.stringify(['胡桃']))
 } else {
   recordSkip('Atlas 别名门面不在场：跳过「标准名 + Atlas 别名去重」断言')
@@ -72,8 +74,8 @@ if (hasAtlasAlias) {
   a = parseRankArgs('神里')
   check('Atlas 别名：神里 → 神里绫华（atlas 的精确别名）', a.chars.length === 1 && a.chars[0] === '神里')
 
-  a = parseRankArgs('阿修')
-  check('Atlas 别名：阿修 → 胡桃', a.chars.length === 1 && a.chars[0] === '阿修')
+  a = parseRankArgs('核桃')
+  check('Atlas 别名：核桃 → 胡桃', a.chars.length === 1 && a.chars[0] === '核桃')
 } else {
   recordSkip('Atlas 别名门面不在场：跳过别名解析断言（只认标准名）')
 }
