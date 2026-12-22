@@ -9,9 +9,11 @@
  *   1. 普通群员的拒绝提示**会真的发出来**（TRSS 自带文案），所以不能靠「等超时」判断，
  *      那既慢（无谓等 5 秒）又会把主人的回复留在队列里污染后面的场景。
  *      这里改成正面等那条拒绝提示。
- *   2. 不断言刷新结果：`networkEnabled` 默认关，主人那条必然是 `[Meta] 拉取失败：…`。
- *      本场景只验权限边界，验结果会绑死在一个与权限无关的行为上。
+ *   2. CI 使用默认关闭联网的配置。主人会收到进度和失败两条消息，逐条核对，
+ *      避免只收到第一条就把刷新视为完成，也避免剩余回执干扰后续场景。
  */
+import assert from 'node:assert/strict'
+
 export const meta = {
   name: '权限：#榜单刷新',
   timeout: 90000,
@@ -34,19 +36,7 @@ export default async function ({ peer }) {
 
   /* ---------- 主人：被接住并回一条 Meta 自己的提示 ---------- */
   await peer.sendGroupMessage({ group, user: master, text: '#榜单刷新' })
-  const accepted = await peer.expectGroupReply({ group, match: /\[Meta\]/ })
-  if (!accepted) throw new Error('主人执行 #榜单刷新 没有回复：规则或权限配置有问题')
-
-  /*
-   * 把本场景自己引发的后续消息收干净。
-   *
-   * `#榜单刷新` 会先回「正在拉取」，联网关闭时再回一条「拉取失败」；只领第一条会把
-   * 第二条留在队列里，后面的场景（无匹配条件时）可能领走它 —— CI 上就是这么串掉的。
-   * 场景之间共享同一个 bot 进程，契约要求场景自己清理影响。
-   */
-  try {
-    await peer.expectGroupReply({ group, match: /\[Meta\] 拉取/, timeout: 30000 })
-  } catch {
-    // 拉取成功（有网）就不会有「拉取失败」这条，属正常；这里只做清理，不作断言
-  }
+  await peer.expectGroupReply({ group, match: /\[Meta\] 正在从 mhydps\.cn 实时拉取榜单数据/ })
+  const result = await peer.expectGroupReply({ group, match: /\[Meta\] 拉取(?:失败|完成)/ })
+  assert.match(result.text, /拉取失败：当前未开启联网查询，无法获取最新数据/)
 }
