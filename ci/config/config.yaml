@@ -1,0 +1,4 @@
+# CI E2E 的显式离线配置（通过 ci/profile.mjs 的 pluginConfig 覆盖到插件 config/）
+# 所有 e2e 场景都断言联网关闭时的行为；显式写死，不依赖 config.yaml.example 的默认值。
+# 未列出的键由 config.ts 的 loadConfig() 深合并默认值补全。
+networkEnabled: false

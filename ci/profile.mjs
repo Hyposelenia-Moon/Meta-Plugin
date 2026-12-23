@@ -21,6 +21,12 @@ export default {
   ],
 
   /*
+   * 显式固定插件运行配置：所有 e2e 场景都断言「联网关闭」的行为，不能依赖
+   * config/config.yaml.example 的默认值（将来默认值或 CI 配置调整都会让离线场景静默失真）。
+   */
+  pluginConfig: 'ci/config',
+
+  /*
    * 本插件不读框架 `config/config/`，目录靠环境变量定位（`miaoPaths.ts` / `AtlasRes.ts` 的探测顺序里
    * 这两个变量优先级最高），所以用 `env` 而不是 `config`。占位符由 runner 替换。
    */
