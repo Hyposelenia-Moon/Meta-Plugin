@@ -8,9 +8,10 @@
  * 归一化后的 `video` —— 于是"重启后从缓存重载"会丢掉全部视频链接（P1 实测踩到）。这里钉住它。
  */
 import fs from 'node:fs'
+import { registerHooks } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createChecks, ensureTmp, hasAtlasAlias, libDir, pluginRoot, readText, recordSkip } from './_helper.mjs'
+import { createChecks, ensureTmp, hasAtlasAlias, installFrameworkStubs, libDir, pluginRoot, readText, recordSkip } from './_helper.mjs'
 
 const { push, ok, report } = createChecks('#xx dps（v3 P1）')
 
@@ -223,7 +224,32 @@ if (hu.ok) {
   ok('带角色名时走角色档位视图（原 charDps app 已并入）',
     src.includes('replyCharTiers') && src.includes('queryCharDps') && src.includes("respond(e, 'char-dps'"))
   // 2026-10-27：不带参数 → 全库金档视图；带金数 / 总榜 → 平铺榜单（金数视图硬上限 10 条）
-  ok('不带参数走全库金档视图', src.includes('replyCostTiers') && src.includes('queryCostTiers'))
+  // 两个入口联网关闭时会给出相同的错误提示。用上面的队伍夹具走完整查询，只替换框架基类和截图后端。
+  installFrameworkStubs()
+  const hooks = registerHooks({
+    resolve (specifier, context, nextResolve) {
+      if (specifier === '../../../../lib/plugins/plugin.js') {
+        return { shortCircuit: true, url: 'data:text/javascript,export default class {}' }
+      }
+      if (specifier === '../../../../lib/puppeteer/puppeteer.js') {
+        return { shortCircuit: true, url: 'data:text/javascript,export default { screenshot(name, data) { return data } }' }
+      }
+      return nextResolve(specifier, context)
+    }
+  })
+  try {
+    const { MetaRank } = await import(pathToFileURL(path.join(libDir, 'apps/rank.js')).href)
+    const rank = new MetaRank()
+    for (const [msg, template, field] of [['#DPS', 'char-dps', 'tiers'], ['#DPS 总榜', 'rank', 'rows']]) {
+      const replies = []
+      await rank.handleRank({ msg, reply: data => replies.push(data) })
+      const [page] = replies
+      ok(`${msg} 仅回复一次并使用 ${template} 模板`, replies.length === 1 && page?.tplFile?.endsWith(`/${template}.html`))
+      ok(`${msg} 页面含有 ${field} 数据`, page?.[field]?.length > 0)
+    }
+  } finally {
+    hooks.deregister()
+  }
   ok('金数 / 总榜走平铺榜单且金数视图最多 10 条',
     src.includes('FLAT_MAX_ROWS') && src.includes('Math.min(FLAT_MAX_ROWS, getPageSize())') && src.includes('replyRankPage'))
   ok('COMMANDS 里不再有 charDps 条目、规则也随合并移除',
