@@ -66,7 +66,8 @@ const { queryCharDps, PER_TIER_LOW, PER_TIER_MID, PER_TIER_HIGH, COST_STEP, MERG
   ok('`#DPS 胡桃 12金` 参数进捕获组', C.matchCommand('#DPS 胡桃 12金')?.match[1] === '胡桃 12金')
   ok('`#DPS 胡桃`（榜字可省）同样命中', C.matchCommand('#DPS 胡桃')?.match[1] === '胡桃')
   ok('`#DPS 12金`（不带角色名）仍是总榜', C.matchCommand('#DPS 12金')?.key === 'rank')
-  push('旧 `#胡桃dps` 形态不再命中任何入口', ['#胡桃dps', '#胡桃 dps 12金'].filter(t => C.matchCommand(t) !== null), [])
+  push('旧 `#胡桃dps` / `#胡桃 dps 12金` 归 rankLegacy（只回用法）',
+    ['#胡桃dps', '#胡桃 dps 12金'].map(t => C.matchCommand(t)?.key), ['rankLegacy', 'rankLegacy'])
   push('攻略类命令两边都不命中', ['#胡桃攻略', '#攻略 胡桃'].filter(t => C.matchCommand(t)), [])
 }
 
@@ -246,6 +247,16 @@ if (hu.ok) {
       const [page] = replies
       ok(`${msg} 仅回复一次并使用 ${template} 模板`, replies.length === 1 && page?.tplFile?.endsWith(`/${template}.html`))
       ok(`${msg} 页面含有 ${field} 数据`, page?.[field]?.length > 0)
+    }
+    for (const legacyMsg of ['#胡桃dps', '#胡桃 DPS 12金']) {
+      const replies = []
+      await rank.handleRankUsage({ msg: legacyMsg, reply: data => replies.push(data) })
+      const [text] = replies
+      ok(`${legacyMsg} 只回复用法提示`,
+        replies.length === 1 && typeof text === 'string' &&
+        text.includes('旧写法已停用，请使用 #DPS：') &&
+        text.includes('用法：#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N] [视频N]') &&
+        text.includes('#DPS帮助'))
     }
   } finally {
     hooks.deregister()

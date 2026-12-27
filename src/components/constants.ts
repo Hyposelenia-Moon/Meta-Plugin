@@ -278,6 +278,9 @@ export const STAT_KEY_CN: Record<string, string> = {
  * | 数据刷新（仅主人） | `#榜单刷新` | 合并旧刷新命令 |
  * | 帮助 | `#DPS帮助`（保留，与 `#DPS` 同族） | 不变 |
  *
+ * 2026-12-27：旧写法 `#XXdps` / `#XX DPS` 增加 `rankLegacy` 兜底（只回用法提示，不执行查询）；
+ *   任意非空 XX、大小写 `dps`/`DPS`、有无空格、可带参数均认，`#DPS` / `#DPS帮助` 不受影响。
+ *
  * ⚠ **危战必带档位**：裸 `#危战` / `#危战数据` / `#危战排名` / `#危战单人` 都是 miao-plugin 的命令
  *   （它是 `priority: 1`，永远先跑）。我们只认"带 n6/n7"的形态；`raidTiersPrompt` 只负责
  *   "写了筛选但忘了档位"时的提示。命名冲突结论见 docs/功能与命令.md。
@@ -296,6 +299,15 @@ export const RULES = {
    * 序号 = 在当前筛选（含金数）之内按伤害排名的第 N 名，由 app 用 `takeVideoToken` 摘出。
    */
   rank: /^#(?:dps|DPS)(?!榜|视频|帮助|状态|更新|强制|刷新|练度|危战)\s*([\s\S]*)$/,
+  /**
+   * 旧写法兜底：`#XXdps` / `#XX DPS`（2026-12-27 用户定）
+   *
+   * 旧 `#胡桃dps` 时代已结束；现在这些写法不再执行查询，只回用法并指向 `#DPS帮助`。
+   *   - 任意非空 XX（可含空格），`dps` / `DPS` 大小写均可，中间空格可有可无，可带参数；
+   *   - 要求 `#` 后第一个字符不是空白、`dps` 前至少有 XX，避免吞掉现行 `#DPS` / `#DPS帮助`；
+   *   - 放在 `rank` 之前匹配（见 `matchCommand` 与 `MetaRank` 的 rule 顺序）。
+   */
+  rankLegacy: /^#(?!\s)([^#\r\n]+?)\s*[dD][pP][sS](?:\s+[\s\S]*)?\s*$/,
   /**
    * `#危战 <版本/首领/角色> n6|n7 [视频N]` —— 档位**必填**；`视频N` 是后缀式视频名次
    * （第 3 组；名次按全榜排序，与档页每行标的「全榜 #N」同口径）。
@@ -341,14 +353,15 @@ export type RuleKey = keyof typeof RULES
 /**
  * 消息命中的命令（顺序 = 判定顺序）
  *
- * `rank` 放最后兜底；`raidTiers` 在 `raidTiersPrompt` 之前（带档位的先匹配）。
+ * `rankLegacy` 在 `rank` 之前（旧写法只回用法）；`rank` 放最后兜底；
+ * `raidTiers` 在 `raidTiersPrompt` 之前（带档位的先匹配）。
  * 视频名次没有独立规则：它是 `rank` / `raidTiers` / `raidTiersPrompt` 参数里的 `视频N` 后缀
  * （2026-10-15 用户定：原 `#视频` / `#危战视频` 前缀式**废除**）。
  */
 export function matchCommand (msg: string): { key: RuleKey, match: RegExpMatchArray } | null {
   const text = String(msg ?? '')
   const order: RuleKey[] = [
-    'raidTiers', 'admin', 'help', 'status', 'teamDamage', 'grade', 'raidTiersPrompt', 'rank'
+    'raidTiers', 'admin', 'help', 'status', 'teamDamage', 'grade', 'raidTiersPrompt', 'rankLegacy', 'rank'
   ]
   for (const key of order) {
     const match = text.match(RULES[key])
@@ -379,7 +392,7 @@ export interface CommandMeta {
  * `test/dps-commands.test.mjs` 有一条门禁：**文案里出现的每个命令都必须被该 app 的正则命中**。
  */
 export const COMMANDS: ReadonlyArray<CommandMeta> = [
-  { key: 'rank', rules: ['rank'], name: 'MetaDPS', dsc: '#DPS [角色…] [金数|总榜] [标签] [主C] [绿玩] [页N]（不带参数=各金档最高伤害；多个角色=队伍同时含这些人、首位即主C；12金/9-12金=该金数前 10；总榜=全库按伤害；加 `视频N` 取该名次的视频）', permission: 'all', priorityOffset: 0 },
+  { key: 'rank', rules: ['rankLegacy', 'rank'], name: 'MetaDPS', dsc: '#DPS [角色…] [金数|总榜] [标签] [主C] [绿玩] [页N]（不带参数=各金档最高伤害；多个角色=队伍同时含这些人、首位即主C；12金/9-12金=该金数前 10；总榜=全库按伤害；加 `视频N` 取该名次的视频；旧写法 #XXdps / #XX DPS 只回用法）', permission: 'all', priorityOffset: 0 },
   { key: 'raidTiers', rules: ['raidTiers', 'raidTiersPrompt'], name: 'Meta危战档位', dsc: '#危战 [版本/首领/角色] n6|n7 [视频N] — 幽境危战分档（n7 ≤70s 速通档 / n6 险胜档）', permission: 'all', priorityOffset: -5 },
   { key: 'teamDamage', rules: ['teamDamage'], name: 'Meta队伍伤害', dsc: '#队伍伤害 — 队伍伤害计算站（cs.gensri.wiki）', permission: 'all', priorityOffset: -5 },
   { key: 'grade', rules: ['grade'], name: 'Meta练度提升指南', dsc: '#练度查询 胡桃 — 查看练度与提升建议，使用已绑定的米游社账号，无需输入 UID', permission: 'all', priorityOffset: -5 },

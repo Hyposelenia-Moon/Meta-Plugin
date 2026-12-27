@@ -88,12 +88,14 @@ const snap = JSON.parse(fs.readFileSync(fixture, 'utf8'))
  *   2026-10-17 追加：**阿卡莎全部功能移除** → `#练度榜` 整条命令删除，本节由 9 条正则减为 8 条。
  *   2026-11-29 追加：**队伍伤害整体移除** → `#队伍伤害<N>` 删除，本节由 8 条正则减为 7 条。
  *   2026-12-15 追加：`#队伍伤害` 以「只回 `https://cs.gensri.wiki/`」的裸命令回归，本节回到 8 条。
- *   因此本节不再对照快照，而是断言**新表的形态**（旧名一条都不许复活）。
+ *   2026-12-27 追加：旧写法 `#XXdps` / `#XX DPS` 增加 `rankLegacy` 兜底（只回用法提示），本节变为 9 条。
+ *   因此本节不再对照快照，而是断言**新表的形态**（旧名一条都不许复活；`#XXdps` / `#XX DPS` 仅回用法）。
  */
 {
   const bad = []
   const must = {
     rank: /^#(?:dps|DPS)(?!榜|视频|帮助|状态|更新|强制|刷新|练度|危战)\s*([\s\S]*)$/,
+    rankLegacy: /^#(?!\s)([^#\r\n]+?)\s*[dD][pP][sS](?:\s+[\s\S]*)?\s*$/,
     // 2026-10-17 复审修复：档位必须是独立词（`视频6` / `金:16` 的末位不再被当档位）
     raidTiers: /^#危战\s+([\s\S]*?)\s*(?:(?<=\s|^)(?:n|N)?([67])(?:档)?)(?!\d)(?:\s*视频\s*(\d+))?\s*$/,
     raidTiersPrompt: /^#危战\s+([\s\S]+)$/,
@@ -109,7 +111,7 @@ const snap = JSON.parse(fs.readFileSync(fixture, 'utf8'))
     if (!rule) { bad.push(`RULES.${key}: 缺失`); continue }
     if (String(rule) !== String(expected)) bad.push(`RULES.${key}: 期望 ${String(expected)}，实际 ${String(rule)}`)
   }
-  push('新命令正则与既定口径逐字一致（8 条）', bad, [])
+  push('新命令正则与既定口径逐字一致（9 条）', bad, [])
   push('视频前缀式规则已删除（没有 RULES.video / RULES.raidVideo）',
     ['video', 'raidVideo'].filter(k => C.RULES?.[k] !== undefined), [])
   push('已移除的旧规则不再存在（akashaBuild / build）',
@@ -117,7 +119,8 @@ const snap = JSON.parse(fs.readFileSync(fixture, 'utf8'))
 
   // 旧名一条都不许复活（用户："旧写法一律废除"；2026-10-27 起 `#DPS榜` 也进废除清单）
   // ⚠ 2026-12-15 起裸 `#队伍伤害` 重新是合法入口；带参数的旧写法（`#队伍伤害2 胡桃 …`）仍须匹配不到
-  const dead = ['#DPS练度查询', '#DPS状态', '#DPS视频', '#DPS危战视频', '#DPS更新', '#DPS强制更新', '#DPS刷新', '#DPS危战榜', '#胡桃dps', '#DPS榜', '#DPS榜视频', '#视频 3', '#榜视频 3', '#危战视频 3', '#配装 胡桃 3', '#练度榜 胡桃', '#练度榜 胡桃 3', '#队伍伤害 胡桃 行秋 夜兰 钟离', '#队伍伤害2 胡桃 行秋 夜兰 钟离']
+  // ⚠ 2026-12-27 起旧 `#XXdps` / `#XX DPS` 已改为 `rankLegacy` 兜底（只回用法，不执行查询），不再列入 dead
+  const dead = ['#DPS练度查询', '#DPS状态', '#DPS视频', '#DPS危战视频', '#DPS更新', '#DPS强制更新', '#DPS刷新', '#DPS危战榜', '#DPS榜', '#DPS榜视频', '#视频 3', '#榜视频 3', '#危战视频 3', '#配装 胡桃 3', '#练度榜 胡桃', '#练度榜 胡桃 3', '#队伍伤害 胡桃 行秋 夜兰 钟离', '#队伍伤害2 胡桃 行秋 夜兰 钟离']
   push('旧命令名一个都匹配不到（已废除）', dead.filter(m => C.matchCommand(m) !== null), [])
 
   // 2026-10-27 用户定：命令名统一为 `#DPS`，不再接受 `榜` 后缀
@@ -133,6 +136,9 @@ const snap = JSON.parse(fs.readFileSync(fixture, 'utf8'))
     ['#DPS 总榜', 'rank', '总榜'],
     ['#DPS 胡桃 12金', 'rank', '胡桃 12金'],
     ['#DPS 刻晴 48金视频1', 'rank', '刻晴 48金视频1'],
+    // 2026-12-27：旧写法只回用法（rankLegacy，捕获 XX）
+    ['#胡桃dps', 'rankLegacy', '胡桃'],
+    ['#胡桃 DPS 12金', 'rankLegacy', '胡桃'],
     ['#危战 矮灵 n7 视频3', 'raidTiers', '矮灵'],
     ['#危战 矮灵 视频3', 'raidTiersPrompt', '矮灵 视频3'],
     ['#危战 矮灵 n7', 'raidTiers', '矮灵'],

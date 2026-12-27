@@ -20,6 +20,7 @@ const { check, finish } = checker()
 const { RULES, isCodexCommand, isHelpCommand, isMetaHelpCommand, matchCommand } = await import(mod('components/constants.js'))
 
 const rankCmd = RULES.rank
+const rankLegacyCmd = RULES.rankLegacy
 const raidTierCmd = RULES.raidTiers
 const raidPromptCmd = RULES.raidTiersPrompt
 const adminCmd = RULES.admin
@@ -42,6 +43,13 @@ check('#DPS视频 3 等旧名也不命中', ['#DPS视频 3', '#DPS危战视频 3
 check('#DPS / #dps / #DPS 总榜 都命中 DPS 入口',
   rankCmd.test('#DPS') && rankCmd.test('#dps') && rankCmd.test('#DPS 总榜'))
 check('#DPS 胡桃 12金 命中 DPS 入口', rankCmd.test('#DPS 胡桃 12金') && rankCmd.test('#DPS 胡桃 12金'))
+// 2026-12-27：旧写法兜底（任意 XX、大小写均可、带参数也认；只回用法不执行查询）
+check('旧写法 #XXdps / #XX DPS 全部命中 rankLegacy',
+  ['#胡桃dps', '#胡桃 DPS', '#胡桃Dps', '#胡桃dps 12金', '#胡桃 DPS 总榜', '#胡桃 行秋 DPS'].every(m => rankLegacyCmd.test(m)))
+check('现行 #DPS / #DPS帮助 等不被 rankLegacy 吞掉',
+  ['#DPS', '#dps', '#DPS 总榜', '#DPS 胡桃', '#DPS 12金', '#DPS帮助', '#dps帮助', '#DPS状态', '#DPS视频 3', '#DPS榜'].every(m => !rankLegacyCmd.test(m)))
+check('#XXdps / #XX DPS 经 matchCommand 归 rankLegacy',
+  [['#胡桃dps', 'rankLegacy'], ['#胡桃 DPS 12金', 'rankLegacy']].every(([m, k]) => matchCommand(m)?.key === k))
 check('#DPS榜 不再认领（2026-10-27 统一为 #DPS）',
   ['#DPS榜', '#dps榜', '#DPS榜 胡桃', '#DPS榜 12金'].every(m => !rankCmd.test(m)))
 check('#危战 矮灵 n7 / n6 命中危战入口（档位必填）',
@@ -60,8 +68,8 @@ check('#DPS帮助 不被 DPS 入口匹配', !rankCmd.test('#DPS帮助'))
 check('#meta状态 不被 DPS 入口匹配', !rankCmd.test('#meta状态'))
 check('#榜单刷新 不被 DPS 入口匹配', !rankCmd.test('#榜单刷新'))
 check('#危战 7.1 n6 不被 DPS 入口匹配', !rankCmd.test('#危战 7.1 n6'))
-check('已废除的旧名不再命中任何入口',
-  ['#DPS练度查询 胡桃', '#DPS状态', '#DPS视频 3', '#DPS危战视频 3', '#DPS更新', '#DPS危战榜 7.1', '#胡桃dps', '#视频 3', '#危战视频 3'].every(m => !rankCmd.test(m) && !statusCmd.test(m) && !adminCmd.test(m) && !raidTierCmd.test(m) && !raidPromptCmd.test(m)))
+check('已废除的旧名不再命中任何入口（#XXdps / #XX DPS 仅由 rankLegacy 回用法）',
+  ['#DPS练度查询 胡桃', '#DPS状态', '#DPS视频 3', '#DPS危战视频 3', '#DPS更新', '#DPS危战榜 7.1', '#视频 3', '#危战视频 3'].every(m => !rankCmd.test(m) && !statusCmd.test(m) && !adminCmd.test(m) && !raidTierCmd.test(m) && !raidPromptCmd.test(m)))
 
 // ---- 大小写（`#DPS…` 只剩 DPS 与帮助两条，其余命令不再带 DPS 前缀） ----
 check('小写 #dps 前缀仍认', rankCmd.test('#dps 3金') && rankCmd.test('#DPS 3金'))

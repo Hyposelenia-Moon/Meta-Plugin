@@ -67,7 +67,7 @@ for (const name of STRUCTURE_APPS) {
     const src = readText(path.join(pluginRoot, 'src', 'apps', `${name}.ts`))
     return [...src.matchAll(/reg:\s*RULES\.(\w+)/g)].map(m => m[1])
   })
-  ok('本组 4 个 app 共认领 5 条规则（raidTiers 认领 raidTiers + raidTiersPrompt）', covered.length === 5)
+  ok('本组 4 个 app 共认领 6 条规则（rank 认领 rankLegacy + rank；raidTiers 认领 raidTiers + raidTiersPrompt）', covered.length === 6)
   push('覆盖的规则键不重复', covered.filter((k, i) => covered.indexOf(k) !== i), [])
   // 其余规则各有归属：teamDamage 在自己的 app 里、help 在帮助页、raidTiers 在危战 app
   // （2026-10-17：阿卡莎全部功能移除，`build` 与 `akashaBuild` 两条规则都已摘除）
