@@ -8,9 +8,9 @@
 
 ## 0.6.0
 
-- **旧写法 `#XXdps` / `#XX DPS` 改为回复用法提示**（2026-12-27 用户定）：
+- **旧写法 `#XXdps` / `#XX DPS` 改为回复用法与示例**（2026-12-27 用户定）：
   - 新增 `RULES.rankLegacy`：任意非空 XX、`dps`/`DPS` 大小写均可、中间空格可有可无、支持带参数（如 `#胡桃dps 12金`、`#胡桃 DPS 总榜`）；
-  - `MetaRank` 增加 `handleRankUsage`：命中后只回复 `#DPS` 用法、示例与 `#DPS帮助` 指引，不执行查询；仍受 `rank` 模块开关约束；`#DPS` / `#DPS帮助` / `#DPS 总榜` 等现行命令不受影响；
+  - `MetaRank` 增加 `handleRankUsage`：命中后只回复 `#DPS` 用法与示例，不执行查询；仍受 `rank` 模块开关约束；`#DPS` / `#DPS帮助` / `#DPS 总榜` 等现行命令不受影响；
   - 同步 `COMMANDS` 规则归属与 `dsc`、`matchCommand` 判定顺序、`docs/功能与命令.md`、`AGENTS.md`、`README.md` 与路由/handler 回归测试；
   - `lib/` 产物重建。
 

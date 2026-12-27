@@ -77,7 +77,7 @@ export class MetaRank extends plugin {
   }
 
   /**
-   * 旧写法 `#XXdps` / `#XX DPS`（含带参数）—— 只回用法提示，不执行查询
+   * 旧写法 `#XXdps` / `#XX DPS`（含带参数）—— 只回用法与示例，不执行查询
    *
    * 规则见 `RULES.rankLegacy`（2026-12-27 用户定）；`#DPS` / `#DPS帮助` 等现行命令不会进来。
    */
@@ -86,10 +86,8 @@ export class MetaRank extends plugin {
     const resolved = await resolveCommandArgs(e, RULES.rankLegacy)
     if (resolved.echo || !resolved.text) return false
     await e.reply([
-      '[Meta] 旧写法已停用，请使用 #DPS：',
-      '用法：#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N] [视频N]',
-      '例：#DPS 胡桃 12金',
-      '查看全部写法：#DPS帮助'
+      '[Meta] 用法：#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N] [视频N]',
+      '例：#DPS 胡桃 12金'
     ].join('\n'))
     return true
   }

@@ -248,15 +248,12 @@ if (hu.ok) {
       ok(`${msg} 仅回复一次并使用 ${template} 模板`, replies.length === 1 && page?.tplFile?.endsWith(`/${template}.html`))
       ok(`${msg} 页面含有 ${field} 数据`, page?.[field]?.length > 0)
     }
+    const usage = '[Meta] 用法：#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N] [视频N]\n例：#DPS 胡桃 12金'
     for (const legacyMsg of ['#胡桃dps', '#胡桃 DPS 12金']) {
       const replies = []
       await rank.handleRankUsage({ msg: legacyMsg, reply: data => replies.push(data) })
       const [text] = replies
-      ok(`${legacyMsg} 只回复用法提示`,
-        replies.length === 1 && typeof text === 'string' &&
-        text.includes('旧写法已停用，请使用 #DPS：') &&
-        text.includes('用法：#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N] [视频N]') &&
-        text.includes('#DPS帮助'))
+      ok(`${legacyMsg} 只回复用法与示例`, replies.length === 1 && text === usage)
     }
   } finally {
     hooks.deregister()
