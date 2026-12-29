@@ -565,8 +565,7 @@ console.log('\n================ 段落正文历史写法已停用（审核 #16�
   push('白名单：authoritative 三项都空 → 按「没有图鉴」处理，不报',
     validate(refData, { weapons: ['甲', '乙'], authoritative: { weapons: [], artifacts: [], characters: [] }, artifacts: [], characters: [] }).length, 0)
 
-  // ⑥ 真实数据交叉核对：131 个角色 JSON / 763 段（全部命中六模块），历史写法非空 0 处
-  //    （所以上面的拒绝不会误伤现状，也不会让 guide.html 变化）
+  // ⑥ 真实数据交叉核对：角色数和默认预设段数按入库数据固定，更新数据时独立核对基准。
   //    口径与 build-html 的 listCharacters 一致：只数 data/<gameId>/ 下、非 `_` 开头的 .json
   //    （根目录的 data/_index.json 等元数据文件不算角色）
   let jsonCount = 0
@@ -587,8 +586,8 @@ console.log('\n================ 段落正文历史写法已停用（审核 #16�
       }
     }
   }
-  push('真实数据：角色 JSON 数', jsonCount, 131)
-  push('真实数据：默认预设 sections 段数（schema3 投影）', sectionCount, 767)
+  push('真实数据：角色 JSON 数', jsonCount, 133)
+  push('真实数据：默认预设 sections 段数（schema3 投影）', sectionCount, 786)
   push('真实数据：items/fields/image 非空命中', legacyHits, [])
 
   const bad = checks.filter(c => !c.ok)

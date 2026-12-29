@@ -1,15 +1,13 @@
 /**
  * 等价性套件（阶段 1.3b）：我们的视图模型 vs Atlas 的 codex 解析输出
  *
- * 依据：Atlas 的 `model/codexIndex/display.js` 与维护者区 `scripts/lib/guide-display.mjs`
- * 是"逐字节同规则"的镜像（数据仓库 `scripts/check-display-sync.mjs` 校验），
- * 且 Atlas 的 `buildV2Sections()` 同样调 `normalizeGuideSections(...)`，
- * 所以两边**应该产出同构同值的六模块**。本套件把这件事变成断言。
+ * 两边的六模块逐字段对照。旧 Atlas 把面板备注当成普通属性行，
+ * 仅在三条无标签属性后接一条备注时，按新版排版推导期望行。
  *
  * 用 META_LEGACY_ATLAS_DIR 指向迁出前的 Atlas 05f8558，META_ATLAS_DIR 可保留当前版。
  * 未指定时兼容旧的 META_ATLAS_DIR 和同级目录，缺少可选前置则跳过，跳过不等于通过。
  *
- * 对照方式：把两边都投影成同一组字段（title/kind/empty/rows[label,labelClass,items]/teams），
+ * 对照方式：把两边都投影成同一组字段（title/kind/empty/rows[kind,mergedFrom,label,labelClass,items]/teams），
  * 忽略 Atlas 特有的 `badge`、`iconRef`、`image` 等展示附属字段，只比"信息"。
  */
 import fs from 'node:fs'
@@ -51,6 +49,8 @@ function project (sections) {
     kind: section.kind ?? null,
     empty: !!section.empty,
     rows: (section.rows ?? []).map(row => ({
+      kind: row.kind ?? '',
+      mergedFrom: row.mergedFrom ?? null,
       label: row.label ?? '',
       labelClass: row.labelClass ?? '',
       items: (row.items ?? []).map(item => ({
@@ -69,6 +69,23 @@ function project (sections) {
       members: (team.members ?? []).map(member => ({ name: member.name ?? '', note: member.note ?? '' }))
     }))
   }))
+}
+
+/** 只调整旧版期望值，避免新版退回四行、漏标备注或改变分隔符时仍能通过。 */
+function projectLegacy (sections, panels) {
+  const expected = project(sections)
+  if (panels?.length !== 4 || panels[3].kind !== 'note' || !panels[3].text || panels[3].label) return expected
+  if (!panels.slice(0, 3).every(row => !row.kind && !row.label && row.k && row.v != null)) return expected
+
+  const panel = expected.find(section => section.kind === 'stats' && section.title === '面板')
+  const rows = panel?.rows
+  if (rows?.length !== 4) return expected
+  if (rows.some(row => row.kind || row.mergedFrom !== null || row.label || row.labelClass ||
+      row.items.length !== 1 || row.items[0].sepAfter)) return expected
+
+  const items = rows.slice(0, 3).map((row, i) => ({ ...row.items[0], sepAfter: i < 2 ? '\u3000' : '' }))
+  panel.rows = [{ ...rows[0], mergedFrom: 3, items }, { ...rows[3], kind: 'note' }]
+  return expected
 }
 
 /** 找出两份投影的第一处差异（给可读定位） */
@@ -123,7 +140,7 @@ for (const name of characters) {
       continue
     }
     compared++
-    const diff = firstDiff(project(ours.sections), project(theirs.sections), label)
+    const diff = firstDiff(project(ours.sections), projectLegacy(theirs.sections, guide.v2.panels), label)
     if (diff) diffs.push(diff)
   }
 }

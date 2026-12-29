@@ -14,7 +14,7 @@ import type { CharDpsResult, CostTiersResult } from '../modules/charDpsQuery.js'
 import { queryRank } from '../modules/rankQuery.js'
 import { rankText } from '../modules/formatText.js'
 import { respond, suggestLine } from '../modules/respond.js'
-import { resolveCommandArgs } from '../modules/quoteGuard.js'
+import { isolatedText, looksLikeOurEcho, resolveCommandArgs } from '../modules/quoteGuard.js'
 import { replyRankVideo } from '../modules/videoLookup.js'
 import { searchCharacters } from '../model/CharacterIndex.js'
 
@@ -82,9 +82,10 @@ export class MetaRank extends plugin {
    * 规则见 `RULES.rankLegacy`（2026-12-27 用户定）；`#DPS` / `#DPS帮助` 等现行命令不会进来。
    */
   async handleRankUsage (e: YunzaiEvent): Promise<boolean> {
+    // 适配器可能把引用拼在命令后。先确认用户自己输入了旧写法，再决定是否回关闭提示。
+    const text = await isolatedText(e)
+    if (!RULES.rankLegacy.test(text) || looksLikeOurEcho(text)) return false
     if (await moduleGateReply('rank', e)) return true
-    const resolved = await resolveCommandArgs(e, RULES.rankLegacy)
-    if (resolved.echo || !resolved.text) return false
     await e.reply([
       '[Meta] 用法：#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N] [视频N]',
       '例：#DPS 胡桃 12金'

@@ -27,7 +27,7 @@ TRSS-Yunzai v3 插件：**原神攻略 · 强度榜单 · 练度查询**。数�
 | 状态 | `Meta状态`（8000-10） | `#meta状态` | 含联网开关、头像缓存与「上次补图」结果 |
 | 榜单刷新 | `Meta数据管理`（8000-10，master） | `#榜单刷新` | 仅主人；同时**实时拉取** DPS 榜与危战榜并回报耗时（2026-12-20 起查询本身已实时，此命令保留为手动拉取 / 测速 / 排障） |
 
-> **命令面口径**：旧 `#DPS…` 族一律废除，只保留 `#DPS` / `#DPS帮助`；例外：旧写法 `#XXdps` / `#XX DPS`（任意 XX、大小写、可带参数）由 `rankLegacy` 兜底，只回用法与示例、不执行查询；冲突侦察结论与最终命名表见 [docs/功能与命令.md](./docs/功能与命令.md)（`constants-parity` 的偏差 B17 守着其余旧名不复活）。
+> **命令面口径**：旧 `#DPS…` 族一律废除，只保留 `#DPS` / `#DPS帮助`；例外：旧写法 `#XXdps` / `#XX DPS`（保留 `#DPS` / `#dps` 前缀给现行规则，按自身文本判断，可带参数）由 `rankLegacy` 兜底，只回用法与示例、不执行查询；冲突侦察结论与最终命名表见 [docs/功能与命令.md](./docs/功能与命令.md)（`constants-parity` 的偏差 B17 守着其余旧名不复活）。
 
 > **页面头像来源（2026-11-26）**：`src/modules/teamView.ts` 的 `memberViews()` **只填一个来源** ——
 > `avatar`（站点缓存 `out/avatar/<character_id>.webp`）优先；缺失时填 `faceSrc`（miao `meta-gs/character/<中文名>/imgs/face.webp`

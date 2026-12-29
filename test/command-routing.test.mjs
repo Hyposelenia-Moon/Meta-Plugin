@@ -50,6 +50,11 @@ check('现行 #DPS / #DPS帮助 等不被 rankLegacy 吞掉',
   ['#DPS', '#dps', '#DPS 总榜', '#DPS 胡桃', '#DPS 12金', '#DPS帮助', '#dps帮助', '#DPS状态', '#DPS视频 3', '#DPS榜'].every(m => !rankLegacyCmd.test(m)))
 check('#XXdps / #XX DPS 经 matchCommand 归 rankLegacy',
   [['#胡桃dps', 'rankLegacy'], ['#胡桃 DPS 12金', 'rankLegacy']].every(([m, k]) => matchCommand(m)?.key === k))
+check('标签以 DPS 结尾时，现行查询、翻页和视频仍只交给 rank',
+  ['#DPS 胡桃 12金 标签:DPS 页2', '#DPS 总榜 标签:mhydps', '#dps 总榜 tag:DpS 视频1']
+    .every(m => !rankLegacyCmd.test(m) && matchCommand(m)?.key === 'rank'))
+check('已停用的 DPS 前缀不因参数含 DPS 而重新命中',
+  ['#DPS榜 胡桃dps', '#dps视频 胡桃 DPS'].every(m => !matchCommand(m)))
 check('#DPS榜 不再认领（2026-10-27 统一为 #DPS）',
   ['#DPS榜', '#dps榜', '#DPS榜 胡桃', '#DPS榜 12金'].every(m => !rankCmd.test(m)))
 check('#危战 矮灵 n7 / n6 命中危战入口（档位必填）',
