@@ -230,7 +230,7 @@ if (hu.ok) {
   const hooks = registerHooks({
     resolve (specifier, context, nextResolve) {
       if (specifier === '../../../../lib/plugins/plugin.js') {
-        return { shortCircuit: true, url: 'data:text/javascript,export default class {}' }
+        return { shortCircuit: true, url: 'data:text/javascript,export default class { constructor(cfg) { Object.assign(this, cfg) } }' }
       }
       if (specifier === '../../../../lib/puppeteer/puppeteer.js') {
         return { shortCircuit: true, url: 'data:text/javascript,export default { screenshot(name, data) { return data } }' }
@@ -241,6 +241,20 @@ if (hu.ok) {
   try {
     const { MetaRank } = await import(pathToFileURL(path.join(libDir, 'apps/rank.js')).href)
     const rank = new MetaRank()
+    async function dispatch (msg, quoted) {
+      const replies = []
+      const e = { msg, reply: data => replies.push(data) }
+      if (quoted) {
+        e.msg += ' ' + quoted
+        e.message = [{ type: 'text', text: msg }]
+        e.reply_id = 1
+        e.getReply = async () => ({ raw_message: quoted })
+      }
+      for (const { reg, fnc } of rank.rule) {
+        if (reg.test(e.msg) && await rank[fnc](e) !== false) break
+      }
+      return replies
+    }
     for (const [msg, template, field] of [['#DPS', 'char-dps', 'tiers'], ['#DPS 总榜', 'rank', 'rows']]) {
       const replies = []
       await rank.handleRank({ msg, reply: data => replies.push(data) })
@@ -249,12 +263,24 @@ if (hu.ok) {
       ok(`${msg} 页面含有 ${field} 数据`, page?.[field]?.length > 0)
     }
     const usage = '[Meta] 用法：#DPS [角色] [金数|总榜] [标签] [主C] [绿玩] [页N] [视频N]\n例：#DPS 胡桃 12金'
+    let requests = 0
+    const tagged = fixture.map(t => ({ ...t, tags: ['DPS'] }))
+    setFetcher(async () => { requests++; return tagged })
+    const [page] = await dispatch('#DPS 总榜 标签:DPS 页2')
+    ok('按实际规则进入标签查询并翻到第二页', page?.total === tagged.length && page.page === 2 && page.rows[0].rank === 11)
+    const [quotedPage] = await dispatch('#DPS 总榜', '期望DPS')
+    ok('引用结尾的 DPS 不改写自身总榜查询', quotedPage?.total === tagged.length)
+    requests = 0
     for (const legacyMsg of ['#胡桃dps', '#胡桃 DPS 12金']) {
-      const replies = []
-      await rank.handleRankUsage({ msg: legacyMsg, reply: data => replies.push(data) })
+      const replies = await dispatch(legacyMsg)
       const [text] = replies
       ok(`${legacyMsg} 只回复用法与示例`, replies.length === 1 && text === usage)
     }
+    push('其他命令引用 DPS 时放行', await dispatch('#搜索', 'DPS'), [])
+    fs.writeFileSync(process.env.META_CONFIG_FILE, 'modules:\n  rank: false\n')
+    push('关闭榜单也不消费其他命令的引用', await dispatch('#搜索', 'DPS'), [])
+    ok('关闭榜单仍提示真正的旧写法', (await dispatch('#胡桃dps'))[0]?.includes('暂未开启'))
+    ok('旧写法及引用误命中均不请求榜单', requests === 0)
   } finally {
     hooks.deregister()
   }
