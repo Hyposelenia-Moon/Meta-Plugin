@@ -263,8 +263,8 @@ const raids = TS.normalizeTeams2(fixture('teams2.sample.json'))
 
   // 2026-12-20 起无本地缓存：联网关闭时实时拉取失败，直接报错（不再返回空结果或旧缓存）
   const offline = await RQ.queryRank({ char: '胡桃' }, { downloadAvatars: false })
-  ok('联网关闭 → 实时拉取失败，ok:false 且错误可读',
-    offline.ok === false && offline.error.includes('实时拉取榜单数据失败') && offline.error.includes('未开启联网查询'),
+  ok('联网关闭 → 实时拉取失败，ok:false 且只回精简文案',
+    offline.ok === false && offline.error === '实时拉取榜单数据失败',
     JSON.stringify(offline))
 
   // 注入 fetcher 模拟云端返回样例夹具

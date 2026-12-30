@@ -181,5 +181,18 @@ const { resolveBossName, resetBossAlias, bossAliasFile } = await import(pathToFi
   ok('COMMANDS 里登记了 raidTiers', C.COMMANDS.some(c => c.rules.includes('raidTiers')))
 }
 
+// ---------- 5. 联网关闭：危战失败文案精简 ----------
+{
+  setFetcher(null)
+  const tiersOffline = await queryRaidTiers({}, { downloadAvatars: false })
+  ok('危战分档联网关闭 → 只回精简失败文案',
+    tiersOffline.ok === false && tiersOffline.error === '实时拉取危战数据失败', JSON.stringify(tiersOffline))
+
+  const { findRaidEntry } = await import(pathToFileURL(path.join(libDir, 'modules', 'raidQuery.js')).href)
+  const entryOffline = await findRaidEntry({}, 1, { downloadAvatars: false })
+  ok('危战单条查询联网关闭 → 只回精简失败文案',
+    entryOffline.ok === false && entryOffline.error === '实时拉取危战数据失败', JSON.stringify(entryOffline))
+}
+
 const bad = report()
 process.exit(bad ? 1 : 0)

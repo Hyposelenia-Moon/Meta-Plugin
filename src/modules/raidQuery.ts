@@ -162,7 +162,7 @@ export async function findRaidEntry (
 
   const fresh = await ensureFresh({ ...opts, need: 'teams2' })
   if (!fresh.ok) {
-    return { ok: false, error: `实时拉取危战数据失败：${fresh.error || '未知错误'}` }
+    return { ok: false, error: '实时拉取危战数据失败' }
   }
   const { teams2 } = getSnapshot()
   const sort = opts.sort || q.sort || 'costAsc'

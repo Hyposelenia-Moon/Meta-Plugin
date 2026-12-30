@@ -320,7 +320,7 @@ export async function queryRank (q: RankQuery = {}, opts: QueryOptions = {}): Pr
 
   const fresh = await ensureFresh({ ...opts, need: 'teams' })
   if (!fresh.ok) {
-    return { ok: false, error: `实时拉取榜单数据失败：${fresh.error || '未知错误'}` }
+    return { ok: false, error: '实时拉取榜单数据失败' }
   }
   const { teams } = getSnapshot()
 
@@ -382,7 +382,7 @@ export async function findRankEntry (
 
   const fresh = await ensureFresh({ ...opts, need: 'teams' })
   if (!fresh.ok) {
-    return { ok: false, error: `实时拉取榜单数据失败：${fresh.error || '未知错误'}` }
+    return { ok: false, error: '实时拉取榜单数据失败' }
   }
   const { teams } = getSnapshot()
   const tags = resolveTags(teams, q)

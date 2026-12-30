@@ -13,6 +13,7 @@
   - `MetaRank` 增加 `handleRankUsage`：命中后只回复 `#DPS` 用法与示例，不执行查询；仍受 `rank` 模块开关约束；`#DPS` / `#DPS帮助` / `#DPS 总榜` 等现行命令不受影响；
   - 同步 `COMMANDS` 规则归属与 `dsc`、`matchCommand` 判定顺序、`docs/功能与命令.md`、`AGENTS.md`、`README.md` 与路由/handler 回归测试；
   - `lib/` 产物重建。
+- **DPS / 危战拉取失败文案精简**（2026-12-30）：DPS 查询失败只回复 `[Meta] 实时拉取榜单数据失败`，危战查询失败只回复 `[Meta] 实时拉取危战数据失败`（底层原因只写日志）；同步单测、e2e 与文档。
 
 ## 0.5.0
 
